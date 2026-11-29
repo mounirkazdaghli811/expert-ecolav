@@ -418,6 +418,16 @@ const translations={
   "Navigation principale": "Navigazione principale",
   "Nos engagements": "I nostri impegni"
 };
+Object.assign(translations,{"Nom en italien (facultatif)":"Nome in italiano (facoltativo)","Indiquez le nom italien pour les prestations personnalisées.":"Indica il nome italiano per i servizi personalizzati.","Nous sommes complets aujourd’hui pour les prestations sélectionnées. Choisissez une autre date.":"Oggi siamo al completo per i servizi selezionati. Scegli un’altra data.","Nous sommes complets à cette date pour les prestations sélectionnées. Choisissez une autre date.":"Siamo al completo in questa data per i servizi selezionati. Scegli un’altra data.","Station fermée à cette date. Choisissez une autre date.":"Centro chiuso in questa data. Scegli un’altra data.","Nous sommes complets aujourd’hui pour les prestations sélectionnées.":"Oggi siamo al completo per i servizi selezionati.","Choisissez une autre date.":"Scegli un’altra data.","Aucun créneau disponible pour ces prestations.":"Nessun orario disponibile per questi servizi.","Toutes les heures disponibles":"Tutti gli orari disponibili","Disponibilités en temps réel selon la durée de votre lavage.":"Disponibilità in tempo reale in base alla durata del lavaggio."});
+const normalizeService=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const serviceAliases=new Map(Object.entries({
+ "renovation interieure":"Rinnovo interni","renovation interieur":"Rinnovo interni","renovation de l interieur":"Rinnovo interni",
+ "interieur exterieur":"Interni / esterni","interieur et exterieur":"Interni / esterni","interieur exterieur avec cire":"Interni / esterni con cera","interieur et exterieur avec cire":"Interni / esterni con cera","interieur exterieur cire":"Interni / esterni con cera",
+ "moteur":"Lavaggio motore","lavage du moteur":"Lavaggio motore","lavage moteur":"Lavaggio motore","nettoyage moteur":"Pulizia motore",
+ "nettoyage plafonnier":"Pulizia del cielo dell’abitacolo","nettoyage plafond":"Pulizia del cielo dell’abitacolo","plafonnier":"Pulizia del cielo dell’abitacolo",
+ "nettoyage moquette":"Pulizia moquette","nettoyage de la moquette":"Pulizia moquette","moquette":"Pulizia moquette","lavage complet":"Lavaggio completo","lavage interieur":"Lavaggio interni","lavage exterieur":"Lavaggio esterni","lavage a la vapeur":"Lavaggio a vapore","lavage vapeur":"Lavaggio a vapore","lavage simple":"Lavaggio semplice","lavage normal":"Lavaggio standard","lavage avec cire":"Lavaggio con cera"
+}));
+export function italianServiceName(name,override=''){const custom=String(override||'').trim();if(custom)return custom;const k=normalizeService(name);return serviceAliases.get(k)||serviceAliases.get(k.replace(/^(lavage|nettoyage) (de l |de la |du )?/,''))||translations[String(name||'').trim()]||String(name||'')}
 export let lang=(()=>{try{return localStorage.getItem('ecolav.language')==='it'?'it':'fr'}catch{return 'fr'}})();
 export let locale=lang==='it'?'it-IT':'fr-TN';
 const prefixes=[["Heureux de vous revoir, ","Bentornato, "],["Prochain créneau disponible : ","Prossimo orario disponibile: "],["Chargement du planning du ","Caricamento dell’agenda del "],["Impossible de charger le planning du ","Impossibile caricare l’agenda del "],["Réservation n° ","Prenotazione n. "],["Reçu n° ","Ricevuta n. "],["Piste ","Corsia "],["Début réel : ","Inizio effettivo: "],["Fin réelle : ","Fine effettiva: "],["Fin estimée : ","Fine stimata: "],["Durée réelle : ","Durata effettiva: "],["Durée prévue : ","Durata prevista: "],["Dernière mise à jour : ","Ultimo aggiornamento: "],["Réservé le : ","Prenotato il: "],["Nom : ","Nome: "],["Prénom : ","Nome: "],["Nom de famille : ","Cognome: "],["Téléphone : ","Telefono: "],["Adresse : ","Indirizzo: "],["Véhicule : ","Veicolo: "],["Modèle : ","Modello: "],["Immatriculation : ","Targa: "],["Remarques : ","Note: "],["Client trouvé : ","Cliente trovato: "],["Journée du ","Giornata del "],["Depuis 2016 · ","Dal 2016 · "],["Réservations : ","Prenotazioni: "],["Contact existant : ","Contatto esistente: "],["Demande du ","Richiesta del "],["Total : ","Totale: "],["Statut : ","Stato: "],["Remarque : ","Note: "],["Réservation enregistrée","Prenotazione salvata"]];
@@ -432,7 +442,7 @@ function reversible(previous,current){
 }
 function updateText(node){
  const parent=node.parentElement;if(!parent||parent.closest(excluded))return;
- const previous=originals.get(node),current=node.nodeValue,next=reversible(previous,current);
+ const previous=originals.get(node),current=node.nodeValue;const serviceFr=parent.getAttribute('data-service-fr'),serviceIt=parent.getAttribute('data-service-it');const next=serviceFr!==null?{original:serviceFr,rendered:lang==='it'?italianServiceName(serviceFr,serviceIt):serviceFr}:reversible(previous,current);
  // An option without an explicit value must retain its original submitted value.
  if(parent.tagName==='OPTION'&&!parent.hasAttribute('value')&&next.rendered!==current)parent.setAttribute('value',parent.value);
  originals.set(node,next);if(next.rendered!==current)node.nodeValue=next.rendered;
