@@ -418,9 +418,41 @@ const translations={
   "Navigation principale": "Navigazione principale",
   "Nos engagements": "I nostri impegni"
 };
-export const lang=(()=>{try{return localStorage.getItem('ecolav.language')==='it'?'it':'fr'}catch{return 'fr'}})();
-export const locale=lang==='it'?'it-IT':'fr-TN';
+export let lang=(()=>{try{return localStorage.getItem('ecolav.language')==='it'?'it':'fr'}catch{return 'fr'}})();
+export let locale=lang==='it'?'it-IT':'fr-TN';
 const prefixes=[["Heureux de vous revoir, ","Bentornato, "],["Prochain créneau disponible : ","Prossimo orario disponibile: "],["Chargement du planning du ","Caricamento dell’agenda del "],["Impossible de charger le planning du ","Impossibile caricare l’agenda del "],["Réservation n° ","Prenotazione n. "],["Reçu n° ","Ricevuta n. "],["Piste ","Corsia "],["Début réel : ","Inizio effettivo: "],["Fin réelle : ","Fine effettiva: "],["Fin estimée : ","Fine stimata: "],["Durée réelle : ","Durata effettiva: "],["Durée prévue : ","Durata prevista: "],["Dernière mise à jour : ","Ultimo aggiornamento: "],["Réservé le : ","Prenotato il: "],["Nom : ","Nome: "],["Prénom : ","Nome: "],["Nom de famille : ","Cognome: "],["Téléphone : ","Telefono: "],["Adresse : ","Indirizzo: "],["Véhicule : ","Veicolo: "],["Modèle : ","Modello: "],["Immatriculation : ","Targa: "],["Remarques : ","Note: "],["Client trouvé : ","Cliente trovato: "],["Journée du ","Giornata del "],["Depuis 2016 · ","Dal 2016 · "],["Réservations : ","Prenotazioni: "],["Contact existant : ","Contatto esistente: "],["Demande du ","Richiesta del "],["Total : ","Totale: "],["Statut : ","Stato: "],["Remarque : ","Note: "],["Réservation enregistrée","Prenotazione salvata"]];
 export function tr(value){if(lang!=='it'||typeof value!=='string')return value;const normalized=value.trim();if(Object.hasOwn(translations,normalized))return value.replace(normalized,translations[normalized]);for(const [fr,it] of prefixes)if(normalized.startsWith(fr))return value.replace(fr,it);return value}
-export function translateTree(root=document.body){if(lang!=='it'||!root)return;const doc=root.ownerDocument||document;const walker=doc.createTreeWalker(root,4);let node;while(node=walker.nextNode()){if(node.parentElement?.closest('script,style,textarea,[data-no-translate]'))continue;const next=tr(node.nodeValue);if(next!==node.nodeValue)node.nodeValue=next}const elements=[...(root.nodeType===1?[root]:[]),...(root.querySelectorAll?.('[title],[aria-label],[placeholder],[alt],[data-label]')||[])];for(const el of elements){for(const a of ['title','aria-label','placeholder','alt','data-label'])if(el.hasAttribute?.(a)){const v=el.getAttribute(a),next=tr(v);if(next!==v)el.setAttribute(a,next)}}}
-export function installLanguage(){document.documentElement.lang=lang;const button=document.getElementById('siteLanguage');if(button){button.value=lang;button.addEventListener('change',()=>{if(button.value===lang)return;if(!confirm(lang==='it'?'Cambiare lingua? Le modifiche non salvate andranno perse.':'Changer de langue ? Les modifications non enregistrées seront perdues.')){button.value=lang;return}try{localStorage.setItem('ecolav.language',button.value);location.reload()}catch{button.value=lang}})}if(lang==='it'){translateTree();const observer=new MutationObserver(records=>{for(const r of records){if(r.type==='characterData'){const node=r.target;if(!node.parentElement?.closest('script,style,textarea,[data-no-translate]')){const v=tr(node.nodeValue);if(v!==node.nodeValue)node.nodeValue=v}}else if(r.type==='attributes'){const v=r.target.getAttribute(r.attributeName);const next=tr(v);if(v!==next)r.target.setAttribute(r.attributeName,next)}else for(const node of r.addedNodes){if(node.nodeType===1)translateTree(node);else if(node.nodeType===3&&!node.parentElement?.closest('[data-no-translate]')){const v=tr(node.nodeValue);if(v!==node.nodeValue)node.nodeValue=v}}}});observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','aria-label','placeholder','alt','data-label']})}}
+
+// Keep original labels in memory. Never rebuild a screen or replace form controls.
+const originals=new WeakMap(),attributeOriginals=new WeakMap();
+const excluded='script,style,textarea,input,[contenteditable],[data-no-translate]';
+function reversible(previous,current){
+ const original=previous&&previous.rendered===current?previous.original:current;
+ return {original,rendered:tr(original)};
+}
+function updateText(node){
+ const parent=node.parentElement;if(!parent||parent.closest(excluded))return;
+ const previous=originals.get(node),current=node.nodeValue,next=reversible(previous,current);
+ // An option without an explicit value must retain its original submitted value.
+ if(parent.tagName==='OPTION'&&!parent.hasAttribute('value')&&next.rendered!==current)parent.setAttribute('value',parent.value);
+ originals.set(node,next);if(next.rendered!==current)node.nodeValue=next.rendered;
+}
+function updateAttr(el,a){
+ if(el.closest('script,style,[contenteditable],[data-no-translate]'))return;
+ if(!el.hasAttribute(a))return;const current=el.getAttribute(a);
+ let map=attributeOriginals.get(el);if(!map){map=new Map();attributeOriginals.set(el,map)}
+ const next=reversible(map.get(a),current);map.set(a,next);if(next.rendered!==current)el.setAttribute(a,next.rendered);
+}
+const attrs=['title','aria-label','placeholder','alt','data-label'];
+export function translateTree(root=document.body){
+ if(!root)return;const doc=root.ownerDocument||document;const walker=doc.createTreeWalker(root,4);let node;while(node=walker.nextNode())updateText(node);
+ const elements=[...(root.nodeType===1?[root]:[]),...(root.querySelectorAll?.('[title],[aria-label],[placeholder],[alt],[data-label]')||[])];for(const el of elements)for(const a of attrs)updateAttr(el,a);
+}
+export function setLanguage(value){if(!['fr','it'].includes(value)||value===lang)return false;lang=value;locale=lang==='it'?'it-IT':'fr-TN';try{localStorage.setItem('ecolav.language',lang)}catch{}document.documentElement.lang=lang;translateTree();return true;}
+let installed=false;
+export function installLanguage(){
+ if(installed)return;installed=true;document.documentElement.lang=lang;const button=document.getElementById('siteLanguage');
+ if(button){button.value=lang;button.addEventListener('change',()=>setLanguage(button.value))}
+ translateTree();const observer=new MutationObserver(records=>{for(const r of records){if(r.type==='characterData')updateText(r.target);else if(r.type==='attributes')updateAttr(r.target,r.attributeName);else for(const node of r.addedNodes){if(node.nodeType===1)translateTree(node);else if(node.nodeType===3)updateText(node)}}});
+ observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attrs});
+}
