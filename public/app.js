@@ -1,5 +1,5 @@
 import {landing} from './landing.js';
-import {lang,locale,tr,translateTree,installLanguage} from './i18n.js?v=1';
+import {lang,locale,tr,translateTree,installLanguage} from './i18n.js?v=2';
 installLanguage();
 const app=document.querySelector('#app'), nav=document.querySelector('#nav');
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -10,8 +10,8 @@ let preselect=null,returningEntry=null,continueBookingAfterLogin=false;
 let meta,session={},dayLoadToken=0,refreshHistory=null,page='',selected=[],adminDate,adminData,refreshTimer,modal=null,availabilityToken=0;
 let mobileToken=null;for(const name of ['localStorage','sessionStorage']){try{mobileToken ||= window[name].getItem('ecolav.mobileSession')}catch{}}if(mobileToken&&!/^[a-f0-9]{64}$/.test(mobileToken))mobileToken=null;
 function saveMobileToken(t,remember=false){mobileToken=t;for(const name of ['localStorage','sessionStorage']){try{window[name].removeItem('ecolav.mobileSession')}catch{}}if(t){try{sessionStorage.setItem('ecolav.mobileSession',t)}catch{}if(remember){try{localStorage.setItem('ecolav.mobileSession',t);return localStorage.getItem('ecolav.mobileSession')===t}catch{}}}return false;}
-async function api(p,method='GET',body){const isLogin=method==='POST'&&['admin-login','login','register'].includes(p);if(isLogin)body={...body,sessionFallback:true};const headers=body?{'Content-Type':'application/json'}:{};if(mobileToken&&!isLogin)headers.Authorization='Bearer '+mobileToken;const r=await fetch('/api/'+p,{method,credentials:'same-origin',cache:'no-store',headers,body:body?JSON.stringify(body):undefined});let d;try{d=await r.json()}catch{throw Error('Le service est momentanément indisponible. Réessayez ou contactez la station au 54 459 463.')}if(!r.ok){if(r.status===401&&mobileToken&&!isLogin&&p==='session')saveMobileToken(null);throw Error(tr(d.error||'Erreur réseau'))}if(isLogin)saveMobileToken(null);if(p==='logout')saveMobileToken(null);return d;}
-function toast(s){const t=$('#toast');t.textContent=tr(s);t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),4200)}
+async function api(p,method='GET',body){const isLogin=method==='POST'&&['admin-login','login','register'].includes(p);if(isLogin)body={...body,sessionFallback:true};const headers=body?{'Content-Type':'application/json'}:{};if(mobileToken&&!isLogin)headers.Authorization='Bearer '+mobileToken;const r=await fetch('/api/'+p,{method,credentials:'same-origin',cache:'no-store',headers,body:body?JSON.stringify(body):undefined});let d;try{d=await r.json()}catch{throw Error('Le service est momentanément indisponible. Réessayez ou contactez la station au 54 459 463.')}if(!r.ok){if(r.status===401&&mobileToken&&!isLogin&&p==='session')saveMobileToken(null);throw Error(d.error||'Erreur réseau')}if(isLogin)saveMobileToken(null);if(p==='logout')saveMobileToken(null);return d;}
+function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove('show'),4200)}
 function err(e,el){if(el){el.textContent=e.message;el.classList.remove('hidden')}else toast(e.message)}
 function stopRefresh(){clearInterval(refreshTimer);refreshHistory=null}
 function screen(p,html){stopRefresh();page=p;document.body.dataset.page=p;app.innerHTML=html;renderNav();window.scrollTo(0,0)}
