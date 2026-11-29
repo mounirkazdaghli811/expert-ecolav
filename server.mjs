@@ -130,17 +130,11 @@ if(p==='client/reservation'&&s.role==='client'&&(m==='PUT'||m==='DELETE')){const
 if(s.role!=='admin')throw Error('Accès administrateur requis.');
 if(p==='admin/history'&&m==='GET'){
 const from=requireDate(q.get('from')||'2000-01-01'),to=requireDate(q.get('to')||'2099-12-31'),n=now(),search=txt(q.get('search'),150).toLowerCase();
-const rows=listRes(from,to).filter(r=>!search||[r.name,r.phone,r.vehicle,String(r.id)].some(v=>String(v||'').toLowerCase().includes(search))).reverse().map(r=>({...r,can_delete:r.status==='cancelled'||r.date<n.date||(r.date===n.date&&r.start+r.duration<=n.minute)}));
+const rows=listRes(from,to).filter(r=>!search||[r.name,r.phone,r.vehicle,String(r.id)].some(v=>String(v||'').toLowerCase().includes(search))).reverse();
 const size=50,pages=Math.max(1,Math.ceil(rows.length/size)),requested=Number(q.get('page')||1),page=Math.max(1,Math.min(pages,Number.isSafeInteger(requested)?requested:1));
 return {total:rows.length,page,pages,reservations:rows.slice((page-1)*size,page*size)};
 }
-if(p==='admin/history'&&m==='DELETE'){
-if(b.confirm!==true)throw Error('Confirmation de suppression obligatoire.');
-const raw=b.ids===undefined?[b.id]:b.ids;
-if(!Array.isArray(raw)||raw.length<1||raw.length>500)throw Error('Sélectionnez entre 1 et 500 réservations.');
-const ids=[...new Set(raw.map(id=>integer(id,1,1e9)))],n=now();
-return transaction(()=>{for(const id of ids){const r=get('SELECT * FROM reservations WHERE id=?',id);if(!r)throw Error('Réservation n° '+id+' introuvable. Aucune suppression effectuée.');if(r.status!=='cancelled'&&!(r.date<n.date||(r.date===n.date&&r.start+r.duration<=n.minute)))throw Error('La réservation n° '+id+' est à venir ou en cours. Aucune suppression effectuée.');}for(const id of ids)run('DELETE FROM reservations WHERE id=?',id);return {ok:true,deleted:ids.length};});
-}
+if(p==='admin/history'&&m==='DELETE'){const e=Error('Les réservations sont conservées dans l’historique. La suppression définitive est désactivée.');e.status=403;throw e;}
 if(p==='admin/wash'&&m==='POST'){const id=integer(b.id,1,1e9),action=b.action,r=get('SELECT * FROM reservations WHERE id=?',id);const minutes=action==='finish'?0:integer(b.minutes,1,1440),w=washUpdate(r,action,minutes,new Date().toISOString());run('UPDATE reservations SET wash_started_at=?,wash_finished_at=?,wash_eta_at=?,wash_updated_at=? WHERE id=?',w.started,w.finished,w.eta,w.updated,id);const subscriptions=all('SELECT body FROM subscriptions WHERE customer_id=?',r.customer_id).map(x=>JSON.parse(x.body));const message=washMessage(id,action,w,minutes);afterCommit.push(()=>deliverSubscriptions(subscriptions,message).catch(()=>console.error('Push delivery cleanup failed.')));return {ok:true,subscribers:subscriptions.length};}
 if(p==='admin/day'){const d=requireDate(q.get('date'));return {reservations:listRes(d,d),blocks:all('SELECT * FROM blocks WHERE date=? ORDER BY start',d),expenses:all('SELECT * FROM expenses WHERE date=?',d),closed:closed(d),services:all('SELECT * FROM services ORDER BY id')};}
 if(p==='admin/contacts'&&m==='GET'){
