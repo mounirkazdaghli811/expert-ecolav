@@ -23,6 +23,7 @@ for(const table of ['customers','reservations']){const cols=all('PRAGMA table_in
 for(const col of ['wash_started_at','wash_finished_at','wash_eta_at','wash_updated_at'])if(!all('PRAGMA table_info(reservations)').some(c=>c.name===col))db.exec("ALTER TABLE reservations ADD COLUMN "+col+" TEXT");
 if(!all('PRAGMA table_info(subscriptions)').some(c=>c.name==='customer_id'))db.exec('ALTER TABLE subscriptions ADD COLUMN customer_id INTEGER');
 if(!all('PRAGMA table_info(customers)').some(c=>c.name==='pending_signup'))db.exec('ALTER TABLE customers ADD COLUMN pending_signup TEXT');
+if(!all('PRAGMA table_info(services)').some(c=>c.name==='name_it'))db.exec("ALTER TABLE services ADD COLUMN name_it TEXT NOT NULL DEFAULT ''");
 const cloud=process.env.DATABASE_URL?await createCloudStore(db):null;
 if(process.env.RENDER==='true'&&!cloud)throw Error('DATABASE_URL required on Render');
 const safeCustomer=c=>c?{id:c.id,phone:c.phone,name:c.name,first_name:c.first_name||'',last_name:c.last_name||'',address:c.address||'',vehicle:c.vehicle||'',vehicle_model:c.vehicle_model||'',vehicle_plate:c.vehicle_plate||'',vehicles:garage(c)}:null;
@@ -49,7 +50,7 @@ const phone=x=>{let p=String(x||'').replace(/[\s.()-]/g,'');p=p.replace(/^(?:\+2
 const txt=(x,max=200)=>String(x??'').trim().slice(0,max);const plateFormat=p=>{if(typeof p!=='string')return '';const value=p.normalize('NFC').trim().replace(/\s+/g,' ').toUpperCase();return value.length<=60&&/[\p{L}\p{N}]/u.test(value)&&/^[\p{L}\p{M}\p{N} .\/\-]+$/u.test(value)?value:'';};const vehicleDetails=(b,required=true)=>{const model=txt(b.vehicle_model,120),raw=typeof b.vehicle_plate==='string'?b.vehicle_plate:'',plate=plateFormat(raw);if(required&&(!model||!plate))throw Error('Le modèle et une immatriculation valide sont obligatoires.');if(raw&&!plate)throw Error('Immatriculation invalide : 60 caractères maximum, lettres, chiffres, espaces et séparateurs usuels.');return {model,plate,display:[model,plate].filter(Boolean).join(' – ')};};const integer=(x,min,max)=>{const n=Number(x);if(!Number.isInteger(n)||n<min||n>max)throw Error('Valeur numérique invalide.');return n;};
 const money=x=>{const n=Number(x);if(!Number.isFinite(n)||n<0||n>1000000)throw Error('Montant invalide.');return Math.round(n*1000)};
 const closed=d=>{const v=get('SELECT closed FROM closures WHERE date=?',d);return v?!!v.closed:new Date(d+'T12:00:00Z').getUTCDay()===0};
-function items(ids,old=[]){if(!Array.isArray(ids)||!ids.length)throw Error('Sélectionnez au moins une prestation.');const a=[...new Set(ids.map(Number))].map(id=>{const s=get('SELECT * FROM services WHERE id=? AND active=1',id);return s||old.find(x=>x.id===id)});if(a.some(x=>!x))throw Error('Prestation indisponible.');return a.map(({id,name,price,duration})=>({id,name,price,duration}));}
+function items(ids,old=[]){if(!Array.isArray(ids)||!ids.length)throw Error('Sélectionnez au moins une prestation.');const a=[...new Set(ids.map(Number))].map(id=>{const s=get('SELECT * FROM services WHERE id=? AND active=1',id);return s||old.find(x=>x.id===id)});if(a.some(x=>!x))throw Error('Prestation indisponible.');return a.map(({id,name,name_it,price,duration})=>({id,name,name_it:name_it||'',price,duration}));}
 function free(d,start,duration,exclude=0){const occupied=all("SELECT start,duration,lane FROM reservations WHERE date=? AND status='confirmed' AND id!=? UNION ALL SELECT start,duration,lane FROM blocks WHERE date=?",d,exclude,d);return [1,2].filter(l=>!occupied.some(x=>x.lane===l&&start<x.start+x.duration&&start+duration>x.start));}
 // Dynamic scheduling: each lane offers the first fitting start in every free interval.
 const WASH_OPEN=510,WASH_LAST_START=960,WASH_CLOSE=1110;
@@ -59,7 +60,7 @@ function dynamicSlots(occupied,duration,notBefore=WASH_OPEN){
  for(const lane of [1,2]){
   const intervals=occupied.filter(x=>Number(x.lane)===lane&&Number(x.duration)>0).map(x=>({start:Math.max(WASH_OPEN,Number(x.start)),end:Math.min(WASH_CLOSE,Number(x.start)+Number(x.duration))})).filter(x=>x.end>x.start).sort((a,b)=>a.start-b.start||a.end-b.end);
   let cursor=WASH_OPEN;
-  const offer=end=>{const start=cursor<notBefore?Math.max(cursor,Math.ceil(notBefore/30)*30):cursor;if(start<=WASH_LAST_START&&start+duration<=end&&start+duration<=WASH_CLOSE){if(!grouped.has(start))grouped.set(start,[]);grouped.get(start).push(lane)}};
+  const offer=end=>{const start=cursor<notBefore?Math.max(cursor,Math.ceil(notBefore/30)*30):cursor,latest=Math.min(WASH_LAST_START,end-duration,WASH_CLOSE-duration);const add=s=>{if(s<start||s>latest)return;if(!grouped.has(s))grouped.set(s,[]);if(!grouped.get(s).includes(lane))grouped.get(s).push(lane)};add(start);for(let s=Math.ceil(start/30)*30;s<=latest;s+=30)add(s);};
   for(const interval of intervals){if(interval.start>cursor)offer(interval.start);cursor=Math.max(cursor,interval.end);if(cursor>=WASH_CLOSE)break;}
   if(cursor<WASH_CLOSE)offer(WASH_CLOSE);
  }
@@ -69,7 +70,7 @@ function slots(d,duration,admin=false,exclude=0,services=[]){
  if(!validDate(d)||closed(d))return [];
  const n=now();if(!admin&&d<n.date)return [];
  const occupied=all("SELECT start,duration,lane FROM reservations WHERE date=? AND status='confirmed' AND id!=? UNION ALL SELECT start,duration,lane FROM blocks WHERE date=?",d,exclude,d);
- return dynamicSlots(occupied,duration,!admin&&d===n.date?Math.max(WASH_OPEN,n.minute):WASH_OPEN);
+ const earliest=!admin&&d===n.date?Math.max(WASH_OPEN,n.minute+1):WASH_OPEN;const available=dynamicSlots(occupied,duration,earliest);if(exclude&&admin){const old=get("SELECT date,start,lane FROM reservations WHERE id=? AND status='confirmed'",exclude);if(old?.date===d&&old.start>=WASH_OPEN&&old.start<=WASH_LAST_START&&old.start+duration<=WASH_CLOSE&&!occupied.some(x=>x.lane===old.lane&&old.start<x.start+x.duration&&old.start+duration>x.start)){const at=available.find(x=>x.start===old.start);if(at){if(!at.lanes.includes(old.lane))at.lanes.push(old.lane);at.lanes.sort()}else available.push({start:old.start,lanes:[old.lane]});available.sort((a,b)=>a.start-b.start)}}return available;
 }
 function availabilityCalendar(from,duration,admin=false,exclude=0,services=[]){
 return Array.from({length:7},(_,i)=>{const date=addDay(from,i),isClosed=closed(date),available=slots(date,duration,admin,exclude,services);return {date,closed:isClosed,slots:available,lanes:[1,2].map(lane=>({lane,count:available.filter(slot=>slot.lanes.includes(lane)).length}))};});
@@ -164,7 +165,7 @@ if(p==='admin/block'&&m==='DELETE'){run('DELETE FROM blocks WHERE id=?',integer(
 if(p==='admin/closure'&&m==='POST'){const d=requireDate(b.date);if(b.closed&&get("SELECT id FROM reservations WHERE date=? AND status='confirmed'",d))throw Error('Annulez ou déplacez les réservations avant de fermer la journée.');run('INSERT INTO closures VALUES(?,?) ON CONFLICT(date) DO UPDATE SET closed=excluded.closed',d,b.closed?1:0);return {ok:true};}
 if(p==='admin/expense'&&m==='POST'){const d=requireDate(b.date),label=txt(b.label);if(!label)throw Error('Libellé obligatoire.');run('INSERT INTO expenses(date,label,amount) VALUES(?,?,?)',d,label,money(b.amount));return {ok:true};}
 if(p==='admin/expense'&&m==='DELETE'){run('DELETE FROM expenses WHERE id=?',integer(b.id,1,1e9));return {ok:true};}
-if(p==='admin/service'&&m==='POST'){const n=txt(b.name);if(!n)throw Error('Nom obligatoire.');const a=[n,money(b.price),integer(b.duration,1,600)];if(b.id)run('UPDATE services SET name=?,price=?,duration=?,active=1 WHERE id=?',...a,integer(b.id,1,1e9));else run('INSERT INTO services(name,price,duration) VALUES(?,?,?)',...a);return {ok:true};}
+if(p==='admin/service'&&m==='POST'){const n=txt(b.name);if(!n)throw Error('Nom obligatoire.');const existing=b.id?get('SELECT name_it FROM services WHERE id=?',integer(b.id,1,1e9)):null;const a=[n,money(b.price),integer(b.duration,1,600),b.name_it===undefined?existing?.name_it||'':txt(b.name_it,150)];if(b.id)run('UPDATE services SET name=?,price=?,duration=?,name_it=?,active=1 WHERE id=?',...a,integer(b.id,1,1e9));else run('INSERT INTO services(name,price,duration,name_it) VALUES(?,?,?,?)',...a);return {ok:true};}
 if(p==='admin/service'&&m==='DELETE'){run('UPDATE services SET active=0 WHERE id=?',integer(b.id,1,1e9));return {ok:true};}
 if(p==='admin/reports'){const from=requireDate(q.get('from')),to=requireDate(q.get('to')),rs=listRes(from,to).filter(r=>r.status==='confirmed'),expenses=all('SELECT * FROM expenses WHERE date BETWEEN ? AND ? ORDER BY date',from,to);return {reservations:rs,expenses};}
 if(p==='admin/sync-contacts'&&m==='POST'){
