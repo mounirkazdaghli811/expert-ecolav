@@ -88,3 +88,36 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 @media(max-height:450px) and (orientation:landscape){.modal>.card{max-height:94vh;max-height:94dvh}.modal{padding:4px}}
 @media(pointer:coarse){button:hover:not(:disabled){transform:none}}
 @media print{.mobile-menu-toggle{display:none!important}}
+
+/* Daily detailed turnover report: screen preview and clean multipage printing. */
+.daily-print-modal>.card{width:min(1000px,100%);max-height:92vh;max-height:92dvh}
+.daily-report{background:#fff;color:#172b36;border-radius:8px;padding:22px;margin-top:16px;overflow-wrap:anywhere;font:14px/1.5 system-ui,sans-serif;color-scheme:light}
+.daily-report h1,.daily-report h2,.daily-report h3,.daily-report p,.daily-report td,.daily-report th{color:#172b36}
+.daily-report h1{font-size:28px;letter-spacing:-.5px;margin:0}.daily-report h2{font-size:19px;margin:18px 0 8px}.daily-report h3{font-size:16px;margin:0 0 10px}
+.daily-report-brand{display:flex;gap:16px;align-items:center;border-bottom:2px solid #246047;padding-bottom:12px}
+.daily-report-brand img{width:70px;height:70px;object-fit:contain;flex:none}
+.daily-report-brand h2{margin:4px 0}.daily-report-brand p{margin:3px 0}
+.daily-report-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+.daily-report-summary>div{border:1px solid #b7c8c0;background:#f4f8f6;padding:10px;border-radius:5px;font-size:12px}
+.daily-report-summary strong{display:block;font-size:19px;color:#164832;margin-top:4px}
+.daily-report-note{font-size:12px;border-left:3px solid #627b6e;padding-left:10px}
+.daily-report-entry{border:1px solid #aebfba;border-radius:5px;padding:12px;margin:12px 0}
+.daily-report-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;font-size:12px;margin-bottom:10px}
+.daily-report table{width:100%;min-width:0;table-layout:auto;font-size:12px;border-collapse:collapse}
+.daily-report th,.daily-report td{padding:6px;border-bottom:1px solid #cbd6d1;vertical-align:top}
+.daily-report th{background:#edf3ef;text-transform:none}
+@media(max-width:650px){.daily-report{padding:12px}.daily-report-fields{grid-template-columns:1fr}.daily-report-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.daily-report-brand img{width:48px;height:48px}.daily-report-brand h1{font-size:21px}}
+@media print{
+ @page{size:A4;margin:12mm}
+ body.printing-daily-report{background:white!important;color:#172b36!important;margin:0;min-height:0}
+ body.printing-daily-report>*:not(.daily-print-modal){display:none!important}
+ body.printing-daily-report>.daily-print-modal{display:block!important;position:static!important;inset:auto!important;padding:0!important;background:white!important;backdrop-filter:none!important}
+ body.printing-daily-report .daily-print-modal>.card{display:block!important;width:100%!important;max-width:none!important;max-height:none!important;height:auto!important;overflow:visible!important;border:0!important;border-radius:0!important;padding:0!important;margin:0!important;background:white!important;box-shadow:none!important}
+ body.printing-daily-report .daily-print-modal>.card>*:not(.daily-report){display:none!important}
+ body.printing-daily-report .daily-report{margin:0;padding:0;border:0;font-size:10pt}
+ .daily-report-summary{grid-template-columns:repeat(4,minmax(0,1fr))}.daily-report-fields{grid-template-columns:repeat(3,minmax(0,1fr));font-size:9pt}
+ .daily-report-entry{break-inside:avoid;page-break-inside:avoid}
+ .daily-report h2,.daily-report h3{break-after:avoid;page-break-after:avoid}
+ .daily-report tr{break-inside:avoid;page-break-inside:avoid}.daily-report thead{display:table-header-group}
+ .daily-report table{font-size:9pt}.daily-report th,.daily-report td{color:#172b36!important}
+}
