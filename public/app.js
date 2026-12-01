@@ -1,4 +1,4 @@
-import {makeBusinessXlsx} from './export-xlsx.js?v=1';
+import {makeBusinessXlsx} from './export-xlsx.js?v=2';
 import {landing} from './landing.js?v=2';
 import {lang,locale,tr,translateTree,installLanguage} from './i18n.js?v=9';
 installLanguage();
