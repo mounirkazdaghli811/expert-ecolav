@@ -149,3 +149,54 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .wash-compare-table td{vertical-align:top}
 .wash-compare-table .wash-clock{font-size:1rem}
 @media(max-width:700px){.wash-timer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wash-clock{font-size:1.1rem}.wash-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Compact, touch-friendly administrator contacts */
+.contact-mobile-list{display:none}
+.contact-filter-group{display:grid;gap:6px;min-width:0}
+.contact-filter-group>strong{font-size:14px}
+.contact-chips{display:flex;flex-wrap:wrap;gap:7px}
+.contact-chips button{display:inline-flex;gap:7px;align-items:center;justify-content:center;white-space:normal;font-size:14px;min-height:44px;padding:9px 12px}
+.contact-chips button>span[data-no-translate]{font-variant-numeric:tabular-nums;opacity:.85}
+.contact-import-tools,.contact-more{border:1px solid var(--line);border-radius:12px;padding:4px 12px}
+.contact-import-tools>summary,.contact-more>summary{cursor:pointer;font-size:15px;font-weight:700;padding:12px 0;min-height:44px}
+.contact-import-tools[open]>div,.contact-more[open]>div{padding:6px 0 12px}
+.customer-profile-modal>.card{width:min(720px,100%);max-height:90dvh;overflow:auto}
+.customer-profile-modal .profile-jump{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.customer-profile-modal .profile-jump button{white-space:normal;min-width:0;padding:10px 6px;min-height:48px}
+.customer-profile [data-profile-section]{display:grid;gap:12px;min-width:0}
+.customer-profile .customer-title h2{font-size:23px;margin:0}
+.customer-profile .customer-title p{margin:6px 0}
+.customer-profile [data-profile-section]>.row{flex-wrap:wrap}
+@media(max-width:900px){
+ body[data-page=contacts] main{padding:12px 10px calc(40px + env(safe-area-inset-bottom,0px))}
+ body[data-page=contacts] .hero{gap:10px;align-items:flex-start;flex-wrap:wrap}
+ body[data-page=contacts] .hero h1{font-size:28px;line-height:1.15}
+ body[data-page=contacts] .hero p{display:none}
+ body[data-page=contacts] main>.card{padding:12px;gap:12px}
+ body[data-page=contacts] #contactsCount{font-size:17px;line-height:1.3}
+ body[data-page=contacts] button,body[data-page=contacts] input,body[data-page=contacts] select{font-size:16px;min-height:44px}
+ body[data-page=contacts] #contactSearch label{font-size:15px}
+ body[data-page=contacts] #contactSearch .row{gap:8px}
+ body[data-page=contacts] #contactFilters{gap:10px}
+ body[data-page=contacts] .contact-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ body[data-page=contacts] .contact-chips button{font-size:14px;padding:9px 5px;min-height:44px}
+ body[data-page=contacts] .contact-chips button>span:first-child{min-width:0;overflow-wrap:anywhere}
+ .contact-desktop-table{display:none}
+ .contact-mobile-list{display:grid;gap:7px}
+ button.contact-mobile-row{display:flex;align-items:center;gap:10px;text-align:left;width:100%;min-width:0;min-height:68px;padding:12px 10px;border-radius:12px;background:#102838;white-space:normal}
+ .contact-mobile-copy{flex:1;min-width:0;display:grid;gap:4px}
+ .contact-mobile-copy strong{font-size:16px;line-height:1.35;overflow-wrap:anywhere}
+ .contact-mobile-copy small{font-size:13px;line-height:1.3;color:#9fc4d8;font-weight:500}
+ .contact-mobile-row .contact-state{font-size:12px;padding:4px 7px;flex:none}
+ .contact-mobile-row>span:last-child{font-size:23px;color:#9fc4d8;flex:none}
+ #contactsPage{font-size:12px;text-align:center}
+ #contactsPrev,#contactsNext{padding:9px 7px;font-size:13px!important}
+ .customer-profile-modal{padding:0!important;align-items:stretch!important}
+ .customer-profile-modal>.card{width:100%;height:100dvh;max-height:100dvh!important;border-radius:0;margin:0;padding: max(14px,env(safe-area-inset-top)) 14px max(18px,env(safe-area-inset-bottom));box-sizing:border-box;overflow-y:auto}
+ .customer-profile-modal>.card>div:first-child{position:sticky;top:0;z-index:2;background:#102838;padding:8px 0}
+ .customer-profile-modal .profile-jump{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .customer-profile-modal button,.customer-profile-modal input,.customer-profile-modal textarea{font-size:16px;min-height:44px}
+ .customer-profile-modal label{font-size:15px}
+ .customer-profile-modal .customer-title h2{font-size:25px}
+}
+@media(max-width:370px){.contact-mobile-row{gap:5px!important;padding:9px 7px!important}.contact-mobile-row .contact-state{font-size:11px;white-space:normal;max-width:76px}.contact-mobile-copy small{font-size:12px}}
