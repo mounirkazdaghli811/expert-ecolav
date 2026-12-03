@@ -135,3 +135,17 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 .extended-track .line-now{z-index:3}
 .exception-key{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:middle;border-radius:2px;background:#e9ad74}
 @media(max-width:700px){.extended-timeline{min-width:1440px}}
+
+/* Wash tracking and performance dashboard. */
+.wash-timing{min-width:180px}
+.wash-timer-grid,.wash-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.wash-timer-grid>div,.wash-stats>div{display:grid;gap:4px}
+.wash-clock{display:block;font-size:1.3rem;letter-spacing:.04em;color:#b9f735;font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
+.wash-clock.timer-overdue{color:#e9ad74}
+.pickup-info{padding:8px;border:1px solid #315267;border-radius:8px;font-size:.85rem;line-height:1.5;white-space:normal}
+.pickup-info .pickup-info{border:0;padding:0}
+.wash-stats strong{font-size:1.3rem;font-variant-numeric:tabular-nums}
+.wash-compare-table{min-width:1350px}
+.wash-compare-table td{vertical-align:top}
+.wash-compare-table .wash-clock{font-size:1rem}
+@media(max-width:700px){.wash-timer-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wash-clock{font-size:1.1rem}.wash-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
