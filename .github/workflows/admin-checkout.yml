@@ -16,4 +16,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --check server.mjs && node --check public/app.js && node --check public/export-xlsx.js
-      - run: node test-admin-checkout.mjs
+      - run: node test-client-notifications.mjs && node test-admin-checkout.mjs

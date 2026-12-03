@@ -61,5 +61,17 @@ try{
  await a('admin/contact','POST',{id:profile.id,phone:'20123457',action:'restore',confirm:true});assert.equal((await a('admin/contacts?account=active')).filtered,1);
  await c('login','POST',{phone:'20123457',password:'test-pass-123'});assert.equal((await c('history')).length,2);
  await a('admin/contacts?account=unknown','GET',undefined,400);
+ assert.equal((await c('session')).customer.language,'fr');
+ await anon('client/language','POST',{customer_id:profile.id,language:'it'},401);
+ await a('client/language','POST',{customer_id:profile.id,language:'it'},400);
+ await c('client/language','POST',{customer_id:profile.id+1,language:'it'},400);
+ await c('client/language','POST',{customer_id:profile.id,language:'de'},400);
+ await c('client/language','POST',{customer_id:profile.id,language:'it'});
+ assert.equal((await c('session')).customer.language,'it');
+ const started=await a('admin/wash','POST',{id,action:'start',minutes:30});assert.equal(started.client_message.lang,'it');assert.match(started.client_message.title,/iniziato/);
+ await c('client/language','POST',{customer_id:profile.id,language:'fr'});
+ const remaining=await a('admin/wash','POST',{id,action:'remaining',minutes:10});assert.equal(remaining.client_message.lang,'fr');assert.match(remaining.client_message.body,/10 min/);
+ await c('client/language','POST',{customer_id:profile.id,language:'it'});
+ const finished=await a('admin/wash','POST',{id,action:'finish',minutes:0});assert.equal(finished.client_message.lang,'it');assert.match(finished.client_message.body,/veicolo è pronto/);
  console.log('Checkout, contact editing, garage integration, filters, sorting and contact deletion tests passed.');
 }finally{p.kill();await new Promise(resolve=>p.once('exit',resolve));rmSync(dir,{recursive:true,force:true})}
