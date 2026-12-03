@@ -1,0 +1,19 @@
+name: Admin checkout integration
+on:
+  push:
+    branches: [admin-garage-account-linking]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checkout-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check server.mjs && node --check public/app.js && node --check public/export-xlsx.js
+      - run: node test-admin-checkout.mjs
