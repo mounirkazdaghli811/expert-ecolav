@@ -48,5 +48,18 @@ try{
  assert.equal(updated.customer.phone,'20123457');assert.equal(updated.customer.id,profile.id);
  const rows=await a('admin/contacts?search=234%20TU%205678');assert.equal(rows.filtered,1);assert.ok(!JSON.stringify(rows).includes('password_hash'));
  const updatedProfile=await a('admin/customer?phone=20123457&history=1');assert.equal(updatedProfile.reservations.length,2);
- console.log('Checkout, contact editing and garage integration tests passed.');
+ const active=await a('admin/contacts?account=active&garage=multiple&history=with_reservations&address=with_address');assert.equal(active.filtered,1);assert.equal(active.contacts[0].id,profile.id);assert.equal(active.counts.account.active,1);
+ await a('admin/sync-contacts','POST',{contacts:[{name:'Zulu Imported',tel:['20123458']},{name:'Alpha Imported',tel:['20123459']},{name:'Pending Client',tel:['20123460']}]});
+ const pendingClient=client();await pendingClient('claim-account','POST',{phone:'20123460',first_name:'Pending',last_name:'Client',password:'pending-pass-123',vehicle_model:'Fiat',vehicle_plate:'333 TU 4444'});
+ const pending=await a('admin/contacts?account=pending');assert.equal(pending.filtered,1);assert.equal(pending.contacts[0].phone,'20123460');assert.ok(!JSON.stringify(pending).includes('pending_signup'));
+ const inactive=await a('admin/contacts?account=inactive&garage=without_vehicle&sort=name&direction=desc');assert.equal(inactive.filtered,2);assert.equal(inactive.contacts[0].name,'Zulu Imported');assert.equal(inactive.contacts[1].name,'Alpha Imported');
+ const imported=inactive.contacts[0];await a('admin/contact','DELETE',{id:imported.id,phone:imported.phone,confirm:false},400);
+ const deleted=await a('admin/contact','DELETE',{id:imported.id,phone:imported.phone,confirm:true});assert.equal(deleted.deleted,true);assert.equal((await a('admin/contacts?search=20123458')).filtered,0);
+ const archived=await a('admin/contact','DELETE',{id:profile.id,phone:'20123457',confirm:true});assert.equal(archived.archived,true);assert.equal((await a('admin/contacts?search=20123457')).filtered,0);
+ const archivedList=await a('admin/contacts?visibility=archived');assert.equal(archivedList.filtered,1);assert.equal(archivedList.contacts[0].reservation_count,2);
+ await c('login','POST',{phone:'20123457',password:'test-pass-123'},401);
+ await a('admin/contact','POST',{id:profile.id,phone:'20123457',action:'restore',confirm:true});assert.equal((await a('admin/contacts?account=active')).filtered,1);
+ await c('login','POST',{phone:'20123457',password:'test-pass-123'});assert.equal((await c('history')).length,2);
+ await a('admin/contacts?account=unknown','GET',undefined,400);
+ console.log('Checkout, contact editing, garage integration, filters, sorting and contact deletion tests passed.');
 }finally{p.kill();await new Promise(resolve=>p.once('exit',resolve));rmSync(dir,{recursive:true,force:true})}
