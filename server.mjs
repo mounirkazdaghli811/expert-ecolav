@@ -174,11 +174,21 @@ if(p==='admin/contacts'&&m==='GET'){
 const query=txt(q.get('search'),150).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const digits=query.replace(/[^0-9]/g,'').replace(/^00216|^216(?=\d{8}$)/,'');
 const phoneSearch=/^[+\d\s().-]+$/.test(query)&&digits;
-const filter=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const rows=all("SELECT id,name,phone,first_name,last_name,address,vehicle,vehicle_model,vehicle_plate,vehicles_json,CASE WHEN password_hash IS NOT NULL AND password_salt IS NOT NULL THEN 1 ELSE 0 END AS activated FROM customers ORDER BY name COLLATE NOCASE,id");
-const matches=query?rows.filter(c=>[c.name,c.phone,c.vehicle,c.address,...garage(c).flatMap(v=>[v.model,v.plate])].some(v=>filter(v).includes(query))||(phoneSearch&&c.phone.includes(digits))):rows;
-const pageSize=50, pages=Math.max(1,Math.ceil(matches.length/pageSize)), requested=Number(q.get('page')||1), page=Math.min(pages,Math.max(1,Number.isSafeInteger(requested)?requested:1));
-return {total:rows.length,filtered:matches.length,page,pages,contacts:matches.slice((page-1)*pageSize,page*pageSize).map(c=>({...safeCustomer(c),activated:!!c.activated}))};
+const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const countsById=new Map(all('SELECT customer_id,COUNT(*) AS n FROM reservations GROUP BY customer_id').map(r=>[r.customer_id,r.n]));
+const rows=all("SELECT id,name,phone,first_name,last_name,address,vehicle,vehicle_model,vehicle_plate,vehicles_json,pending_signup,CASE WHEN password_hash IS NOT NULL AND password_salt IS NOT NULL THEN 1 ELSE 0 END AS activated FROM customers ORDER BY name COLLATE NOCASE,id").map(c=>{const claim=pendingClaim(c),activated=!!c.activated,pending=!activated&&!!claim&&Date.now()-Number(claim.at)<SIGNUP_TTL;return {...safeCustomer(c),activated,pending,account_status:activated?'active':pending?'pending':'inactive',reservation_count:Number(countsById.get(c.id)||0)}});
+const searched=query?rows.filter(c=>[c.name,c.first_name,c.last_name,c.phone,c.vehicle,c.address,...c.vehicles.flatMap(v=>[v.model,v.plate])].some(v=>norm(v).includes(query))||(phoneSearch&&c.phone.includes(digits))):rows;
+const groups={account:{active:c=>c.activated,pending:c=>c.pending,inactive:c=>!c.activated&&!c.pending},garage:{with_vehicle:c=>c.vehicles.length>0,without_vehicle:c=>!c.vehicles.length,multiple:c=>c.vehicles.length>1},address:{with_address:c=>!!c.address.trim(),without_address:c=>!c.address.trim()},history:{with_reservations:c=>c.reservation_count>0,without_reservations:c=>!c.reservation_count}};
+const chosen={};for(const [key,options] of Object.entries(groups)){const value=q.get(key)||'all';if(value!=='all'&&!Object.hasOwn(options,value))throw Error('Filtre de contacts invalide.');chosen[key]=value;}
+const matchesGroup=(c,key)=>chosen[key]==='all'||groups[key][chosen[key]](c);
+const counts={};for(const [key,options] of Object.entries(groups)){const scope=searched.filter(c=>Object.keys(groups).every(k=>k===key||matchesGroup(c,k)));counts[key]={all:scope.length,...Object.fromEntries(Object.entries(options).map(([value,predicate])=>[value,scope.filter(predicate).length]))};}
+const matches=searched.filter(c=>Object.keys(groups).every(k=>matchesGroup(c,k)));
+const getters={id:c=>c.id,name:c=>c.name,first_name:c=>c.first_name,last_name:c=>c.last_name,phone:c=>c.phone,address:c=>c.address,garage:c=>c.vehicles.length,account:c=>c.account_status,history:c=>c.reservation_count};
+const sort=q.get('sort')||'name',direction=q.get('direction')||'asc';if(!Object.hasOwn(getters,sort)||!['asc','desc'].includes(direction))throw Error('Tri de contacts invalide.');
+const collator=new Intl.Collator('fr',{sensitivity:'base',numeric:true});
+matches.sort((a,b)=>{const x=getters[sort](a),y=getters[sort](b);return (typeof x==='number'?x-y:collator.compare(x,y))*(direction==='desc'?-1:1)||a.id-b.id;});
+const pageSize=50,pages=Math.max(1,Math.ceil(matches.length/pageSize)),requested=Number(q.get('page')||1),page=Math.min(pages,Math.max(1,Number.isSafeInteger(requested)?requested:1));
+return {total:rows.length,filtered:matches.length,page,pages,counts,filters:chosen,sort,direction,contacts:matches.slice((page-1)*pageSize,page*pageSize)};
 }
 if(p==='admin/customer'&&m==='GET'){const c=get('SELECT * FROM customers WHERE phone=?',phone(q.get('phone')));if(!c)return null;const result={...safeCustomer(c),activated:!!(c.password_hash&&c.password_salt),pending:!!pendingClaim(c)};if(q.get('history')==='1'){const rows=listRes('2000-01-01','2099-12-31',c.id).reverse(),size=50,pages=Math.max(1,Math.ceil(rows.length/size)),requested=Number(q.get('page')||1),page=Math.max(1,Math.min(pages,Number.isSafeInteger(requested)?requested:1));Object.assign(result,{reservations:rows.slice((page-1)*size,page*size),reservation_count:rows.length,page,pages});}return result;}
 if(p==='admin/customer-garage'&&(m==='POST'||m==='DELETE')){if(b.confirm!==true)throw Error('Confirmation obligatoire.');const c=get('SELECT * FROM customers WHERE phone=?',phone(b.phone));if(!c)throw Error('Client introuvable.');return transaction(()=>{if(m==='DELETE')return {customer:removeGarage(c.id,b.vehicle_plate)};saveGarage(c.id,vehicleDetails(b),b.previous_plate||'');return {customer:safeCustomer(get('SELECT * FROM customers WHERE id=?',c.id))};});}
