@@ -1,6 +1,8 @@
 // Deterministic, account-localized notification templates. No external translation service.
 export const isClientLanguage=v=>v==='fr'||v==='it';
 export const clientLanguage=(v,fallback='fr')=>isClientLanguage(v)?v:isClientLanguage(fallback)?fallback:'fr';
+// The account preference wins. For a new client, detect a supported browser locale.
+export function detectClientLanguage(locales=[]){for(const locale of locales){const value=String(locale||'').toLowerCase().split(/[-_]/)[0];if(isClientLanguage(value))return value;}return 'fr';}
 const clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 const when=(iso,it)=>new Intl.DateTimeFormat(it?'it-IT':'fr-FR',{timeZone:'Africa/Tunis',dateStyle:'short',timeStyle:'medium'}).format(new Date(iso));
 export function clientMessage(language,type,data={}){

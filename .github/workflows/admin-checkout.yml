@@ -1,7 +1,7 @@
 name: Admin checkout integration
 on:
   push:
-    branches: [admin-garage-account-linking]
+    branches: [main, admin-garage-account-linking]
   pull_request:
     branches: [main]
 permissions:
