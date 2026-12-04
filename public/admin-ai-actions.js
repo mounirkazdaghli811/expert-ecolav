@@ -13,6 +13,68 @@ const reservationText=r=>['#'+r.id+' · '+r.name,r.date+' · '+clock(r.start)+' 
 export async function resolveAIAction(a,api,today){
  const day=dateOK(a.date)?a.date:today;
  const reservation=async()=>{need(idOK(a.id),'Indiquez le numéro exact de réservation.');return api('admin/ai/reservation?'+qs({id:a.id}))};
+ const select=(title,rows,map)=>({...info(title),choices:rows.map(map)});
+ const query=a.search||a.phone||'';
+ const reservationActions=['reservation','move','cancel','discount','payment','wash_start','wash_remaining','wash_finish','pickup','receipt','archive_reservation'];
+ if(a.action==='find_reservation'||reservationActions.includes(a.action)&&!idOK(a.id)){
+  const search=query||a.name||'';need(search||dateOK(a.date),'Indiquez le nom, téléphone, véhicule, date ou numéro de réservation.');
+  const filters={search,archived:'0',page:1,...(a.action!=='move'&&dateOK(a.date)?{from:a.date,to:a.date}:{})};
+  let result=await api('admin/history?'+qs(filters));
+  if(!result.total&&search.includes(' ')){result=await api('admin/history?'+qs({...filters,search:search.split(/\s+/)[0]}));}
+  const rows=result.reservations.filter(r=>['reservation','receipt','find_reservation','archive_reservation'].includes(a.action)||r.status==='confirmed');
+  return select(rows.length?'Sélectionnez la réservation ('+result.total+' résultat(s))':'Aucune réservation correspondante.',rows,r=>({label:'#'+r.id+' · '+r.name+' · '+r.date+' '+clock(r.start)+' · '+r.status,action:{...a,action:a.action==='find_reservation'?'reservation':a.action,id:r.id}}));
+ }
+ const customerActions=['edit_customer','delete_contact','restore_contact','garage_add','garage_edit','garage_delete'];
+ if(customerActions.includes(a.action)){
+  let c=null;
+  if(/^\d{8}$/.test(phoneValue(a.phone)))c=await api('admin/customer?'+qs({phone:phoneValue(a.phone)}));
+  if(!c){need(query,'Indiquez le nom ou le téléphone du client.');let r=await api('admin/contacts?'+qs({search:query,visibility:a.action==='restore_contact'?'archived':'visible'}));if(!r.filtered&&query.includes(' '))r=await api('admin/contacts?'+qs({search:query.split(/\s+/)[0],visibility:a.action==='restore_contact'?'archived':'visible'}));return select(r.filtered?'Sélectionnez le client':'Aucun client correspondant.',r.contacts,x=>({label:x.name+' · '+x.phone,action:{...a,phone:x.phone}}));}
+  const base=[c.name+' · '+c.phone];
+  const fresh=async()=>{const n=await api('admin/customer?'+qs({phone:c.phone}));need(n&&n.id===c.id&&JSON.stringify(n)===JSON.stringify(c),'Le client a changé. Recommencez.');};
+  if(a.action==='edit_customer'){
+   const data={};for(const k of ['name','first_name','last_name','address','new_phone','language'])if(typeof a[k]==='string'&&a[k].length)data[k]=a[k];
+   need(Object.keys(data).length,'Précisez les informations à modifier.');if(data.new_phone){data.new_phone=phoneValue(data.new_phone);need(/^\d{8}$/.test(data.new_phone),'Nouveau téléphone invalide.');}
+   if(data.language)need(['fr','it'].includes(data.language),'Langue client : fr ou it.');
+   return plan('Modifier le client',[...base,...Object.entries(data).map(([k,v])=>k+' : '+v),...(data.new_phone?['Vérifiez l’identité : les anciennes connexions seront révoquées.']:[])],async()=>{await fresh();await api('admin/customer-profile','POST',{phone:c.phone,...data,confirm:true,identity_verified:!!data.new_phone});return 'Profil modifié.';});
+  }
+  if(['delete_contact','restore_contact'].includes(a.action)){const restore=a.action==='restore_contact';need(restore?!!c.archived_at:!c.archived_at,'État du contact incompatible.');return plan(restore?'Restaurer le contact':'Supprimer le contact',[...base,...(restore?[]:['Les comptes et historiques existants seront archivés, les connexions révoquées.'])],async()=>{await fresh();const res=await api('admin/contact',restore?'POST':'DELETE',{id:c.id,phone:c.phone,confirm:true,...(restore?{action:'restore'}:{})});return res.restored?'Contact restauré.':res.archived?'Contact archivé.':'Contact supprimé.';});}
+  const deleting=a.action==='garage_delete',editing=a.action==='garage_edit';
+  const oldPlate=deleting?a.vehicle_plate:editing?a.previous_plate:'';
+  if(deleting||editing){need(oldPlate&&c.vehicles.some(v=>v.plate.toUpperCase()===oldPlate.toUpperCase()),'Indiquez une immatriculation existante dans le garage.');}
+  if(!deleting)need(a.vehicle_model&&a.vehicle_plate,'Indiquez le modèle et l’immatriculation.');
+  return plan(deleting?'Supprimer le véhicule':editing?'Modifier le véhicule':'Ajouter le véhicule',[...base,...(oldPlate?[oldPlate]:[]),...(!deleting?[a.vehicle_model+' · '+a.vehicle_plate]:[])],async()=>{await fresh();await api('admin/customer-garage',deleting?'DELETE':'POST',{phone:c.phone,vehicle_plate:deleting?oldPlate:a.vehicle_plate,...(!deleting?{vehicle_model:a.vehicle_model}:{}),...(editing?{previous_plate:oldPlate}:{}),confirm:true});return 'Garage mis à jour.';});
+ }
+ if(['claims','approve_account','reject_account'].includes(a.action)){
+  const all=await api('admin/claims');const norm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const matches=all.filter(c=>idOK(a.id)?c.id===a.id:!query||norm(c.name+' '+c.phone).includes(norm(query)));
+  if(a.action==='claims')return info('Demandes de compte · '+matches.length,matches.map(c=>c.name+' · '+c.phone+' · #'+c.id));
+  if(!idOK(a.id))return select(matches.length?'Sélectionnez la demande':'Aucune demande correspondante.',matches,c=>({label:c.name+' · '+c.phone,action:{...a,id:c.id}}));
+  const c=matches[0];need(c,'Demande introuvable.');const approve=a.action==='approve_account';need(!approve||!c.expired,'Demande expirée.');
+  return plan(approve?'Accepter le compte':'Refuser le compte',[c.name+' · '+c.phone,'Vérifiez l’identité du client.'],async()=>{await api('admin/claims','POST',{id:c.id,at:c.at,action:approve?'approve':'reject',confirm:true});return approve?'Compte accepté.':'Demande refusée.';});
+ }
+ if(a.action==='availability'){
+  need(dateOK(a.date)&&Array.isArray(a.services)&&a.services.length,'Précisez la date et les prestations.');const x=await api('availability?'+qs({date:a.date,services:a.services.join(',')}));return info('Disponibilités · '+a.date,[money(x.total)+' · '+x.duration+' min',...x.slots.map(s=>clock(s.start)+' · Piste(s) '+s.lanes.join(', ')),...(!x.slots.length?['Aucun créneau disponible.']:[])]);
+ }
+ if(['receipt','pickup','archive_reservation'].includes(a.action)){
+  const r=await reservation();if(a.action==='receipt')return {...info('Reçu',reservationText(r)),receipt:r};
+  if(a.action==='archive_reservation'){need(r.status==='cancelled'&&!r.archived_at,'Seules les réservations annulées peuvent être archivées.');return plan('Archiver la réservation',reservationText(r),async()=>{await api('admin/history','DELETE',{id:r.id,confirm:true});return 'Réservation archivée.';});}
+  need(typeof a.approve==='boolean','Précisez si le rappel GPS doit être activé ou désactivé.');return plan(a.approve?'Autoriser le rappel GPS':'Désactiver le rappel GPS',reservationText(r),async()=>{await api('admin/pickup','POST',{id:r.id,approve:a.approve});return 'Rappel GPS mis à jour.';});
+ }
+ if(a.action==='export')return {...info('Exporter les données commerciales',['Le fichier contient des données clients confidentielles.']),download:{type:'business'}};
+ if(a.action==='backup'){need(dateOK(day),'Date invalide.');return plan('Sauvegarder la journée',[day],async()=>{const r=await api('admin/day-backup','POST',{date:day});need(r.saved,'Sauvegarde non confirmée.');return 'Sauvegarde enregistrée · '+day;});}
+ if(['expense_add','expense_delete','block_add','block_delete','close_day','open_day','service_add','service_edit','service_disable'].includes(a.action)){
+  const d=await api('admin/day?'+qs({date:day,report:1}));
+  const mutate=(title,lines,path,method,data)=>plan(title,lines,async()=>{await api(path,method,data);return 'Opération enregistrée.';});
+  if(a.action==='expense_add'){need(a.label&&typeof a.amount==='number'&&a.amount>=0,'Précisez le libellé et le montant.');return mutate('Ajouter une dépense',[day,a.label,money(Math.round(a.amount*1000))],'admin/expense','POST',{date:day,label:a.label,amount:a.amount});}
+  if(a.action==='block_add'){need(Number.isInteger(a.start)&&Number.isInteger(a.duration)&&a.duration>0&&[1,2].includes(a.lane),'Précisez heure, durée et piste.');return mutate('Bloquer le créneau',[day,clock(a.start)+' · '+a.duration+' min · Piste '+a.lane],'admin/block','POST',{date:day,start:a.start,duration:a.duration,lane:a.lane,notes:a.notes||''});}
+  if(a.action==='expense_delete'||a.action==='block_delete'){const expense=a.action==='expense_delete',rows=expense?d.expenses:d.blocks;if(!idOK(a.id))return select('Sélectionnez '+(expense?'la dépense':'le créneau'),rows,x=>({label:'#'+x.id+' · '+(expense?x.label+' · '+money(x.amount):clock(x.start)+' · Piste '+x.lane),action:{...a,id:x.id,date:day}}));const x=rows.find(x=>x.id===a.id);need(x,'Élément introuvable pour cette journée.');return mutate(expense?'Supprimer la dépense':'Débloquer le créneau',[day,'#'+x.id,expense?x.label+' · '+money(x.amount):clock(x.start)+' · Piste '+x.lane],expense?'admin/expense':'admin/block','DELETE',{id:x.id});}
+  if(a.action==='close_day'||a.action==='open_day')return mutate(a.action==='close_day'?'Fermer la journée':'Ouvrir la journée',[day],'admin/closure','POST',{date:day,closed:a.action==='close_day'});
+  if(a.action==='service_add'){need(a.name&&typeof a.price==='number'&&Number.isInteger(a.duration)&&a.duration>0,'Précisez le nom, prix et durée.');return mutate('Ajouter la prestation',[a.name,money(Math.round(a.price*1000)),a.duration+' min'],'admin/service','POST',{name:a.name,price:a.price,duration:a.duration});}
+  if(!idOK(a.id))return select('Sélectionnez la prestation',d.services,x=>({label:'#'+x.id+' · '+x.name+' · '+money(x.price),action:{...a,id:x.id}}));
+  const service=d.services.find(x=>x.id===a.id);need(service,'Prestation introuvable.');
+  if(a.action==='service_disable')return mutate('Désactiver la prestation',[service.name,money(service.price)],'admin/service','DELETE',{id:service.id});
+  const data={id:service.id,name:a.name||service.name,price:a.price??service.price/1000,duration:a.duration??service.duration};return mutate('Modifier la prestation',[service.name+' → '+data.name,money(service.price)+' → '+money(Math.round(data.price*1000)),service.duration+' → '+data.duration+' min'],'admin/service','POST',data);
+ }
  const contactLink=c=>({label:c.name+' · '+c.phone,type:'customer',value:c.phone});
  if(a.action==='clarify')return info(a.reply||'Précisez votre demande.');
  if(a.action==='help')return info(a.reply||'EcoLav AI',['Planning, recettes, contacts, réservations, remises, encaissements, suivi des lavages.','Les tâches avancées ouvrent les outils habituels.']);
@@ -25,12 +87,12 @@ export async function resolveAIAction(a,api,today){
  if(a.action==='contacts'||a.action==='customer'){
   const search=a.search||a.phone||a.name||'';
   if(a.action==='customer'&&a.phone&&/^\d{8}$/.test(phoneValue(a.phone))){const c=await api('admin/customer?'+qs({phone:phoneValue(a.phone)}));if(c)return info(c.name,[c.phone,c.address||'—',c.activated?'Compte actif':'Compte non activé',...c.vehicles.map(v=>v.model+' · '+v.plate)],[contactLink(c)]);}
-  const r=await api('admin/contacts?'+qs({search,page:1}));return info('Contacts · '+r.filtered+' résultat(s)',[],r.contacts.slice(0,20).map(contactLink));
+  const r=await api('admin/contacts?'+qs({search,page:1,...(['active','pending','inactive','all'].includes(a.account)?{account:a.account}:{})}));return info('Contacts · '+r.filtered+' résultat(s)',[],r.contacts.slice(0,20).map(contactLink));
  }
  if(a.action==='reservation'){const r=await reservation();return info('Réservation',reservationText(r));}
  if(a.action==='book'){
   need(dateOK(a.date)&&Number.isInteger(a.start)&&Array.isArray(a.services)&&a.services.length,'Précisez la date, l’heure et les prestations.');
-  const phone=phoneValue(a.phone);need(/^\d{8}$/.test(phone),'Indiquez le numéro tunisien du client (8 chiffres).');
+  let phone=phoneValue(a.phone);if(!/^\d{8}$/.test(phone)&&a.search){const r=await api('admin/contacts?'+qs({search:a.search}));return select(r.filtered?'Sélectionnez le client':'Aucun client correspondant. Indiquez son téléphone.',r.contacts,c=>({label:c.name+' · '+c.phone,action:{...a,phone:c.phone}}));}need(/^\d{8}$/.test(phone),'Indiquez le numéro tunisien du client (8 chiffres).');
   const c=await api('admin/customer?'+qs({phone})),name=c?.name||a.name;need(name,'Indiquez le nom du nouveau client.');
   need(Boolean(a.vehicle_model)===Boolean(a.vehicle_plate),'Indiquez ensemble le modèle et l’immatriculation, ou laissez les deux vides.');
   const meta=await api('meta'),services=a.services.map(id=>meta.services.find(s=>s.id===id&&s.active));need(services.every(Boolean),'Prestation introuvable ou désactivée.');
