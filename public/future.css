@@ -263,3 +263,15 @@ button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
  body.printing-receipt .receipt-total strong{font-size:24pt}
  body.printing-receipt .large-receipt header,body.printing-receipt .large-receipt footer{display:flex!important}
 }
+
+/* Integrated assistant */
+.ai-panel{max-width:900px;margin:0 auto;min-width:0}
+.ai-log{display:flex;flex-direction:column;gap:10px;max-height:54vh;min-height:180px;overflow:auto;padding:12px;background:#0b202e;border-radius:12px}
+.ai-message{white-space:pre-wrap;overflow-wrap:anywhere;max-width:92%;border-radius:12px;padding:12px 14px;line-height:1.55;font-size:16px}
+.ai-assistant{align-self:flex-start;background:#173746;color:#ecf7ff}.ai-user{align-self:flex-end;background:#c4f77b;color:#172b20}
+.ai-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.ai-controls>*{flex:1;min-width:120px}
+.ai-panel #aiInput{font-size:16px;resize:vertical;min-height:92px}
+#aiReview,.ai-examples{display:grid;gap:8px}#aiReview:empty{display:none}
+#aiReview:not(:empty){border:1px solid #527855;padding:12px;border-radius:12px}
+.ai-panel button{min-height:44px;white-space:normal}
+@media(max-width:700px){.ai-panel{padding:10px}.ai-log{max-height:42dvh;padding:8px}.ai-message{max-width:96%;font-size:16px;padding:10px}.ai-controls label{flex:1 0 100%}}
