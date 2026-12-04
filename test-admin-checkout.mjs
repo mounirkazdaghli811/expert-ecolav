@@ -13,6 +13,10 @@ try{
  function client(){let cookie='';return async(route,method='GET',data,status=200)=>{const res=await fetch('http://127.0.0.1:'+port+'/api/'+route,{method,headers:{Cookie:cookie,'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});if(res.headers.get('set-cookie'))cookie=res.headers.get('set-cookie').split(';')[0];const value=await res.json();assert.equal(res.status,status,JSON.stringify(value));return value;}}
  const a=client(),c=client(),anon=client();
  await a('admin-login','POST',{password:env.ADMIN_PASSWORD});
+ await anon('admin/ai/status','GET',undefined,401);
+ const aiStatus=await a('admin/ai/status');assert.equal(aiStatus.model,'qwen/qwen3.8-27b');assert.equal(aiStatus.voice,'whisper-large-v3');
+ await anon('admin/ai/chat','POST',{text:'hello'},401);
+ await anon('admin/ai/voice','POST',{audio:'abc',mime:'audio/webm'},401);
  const date='2028-01-03';
  const base={date,start:600,lane:1,services:[3],name:'Test Client',phone:'20123456',vehicle_model:'Peugeot 208',vehicle_plate:'123 TU 4567'};
  const reservation=await a('reservations','POST',base);
@@ -41,6 +45,9 @@ try{
  const claim=(await a('admin/claims')).find(x=>x.phone===base.phone);assert.ok(claim);assert.equal(claim.existing_vehicles.length,2);
  await a('admin/claims','POST',{id:claim.id,at:claim.at,action:'approve',confirm:true});
  await c('login','POST',{phone:base.phone,password:'test-pass-123'});
+ await c('admin/ai/status','GET',undefined,401);
+ await c('admin/ai/chat','POST',{text:'hello'},401);
+ const aiReservation=await a('admin/ai/reservation?id='+id);assert.equal(aiReservation.id,id);assert.equal(aiReservation.total,25000);
  assert.equal((await c('session')).customer.vehicles.length,2);
  assert.equal((await c('history')).length,2);
  await a('admin/customer-profile','POST',{phone:base.phone,new_phone:'20123457',confirm:true},400);
