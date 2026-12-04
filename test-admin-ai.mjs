@@ -39,3 +39,27 @@ const report=await resolveAIAction({action:'revenue'},api,today);assert.match(re
 const contacts=await resolveAIAction({action:'contacts',search:'Fictional'},api,today);assert.equal(contacts.links[0].value,'20123456');
 await assert.rejects(resolveAIAction({action:'open',target:'https://evil.test'},api,today),/outil/);
 console.log('AI provider adapter, mock multilingual inputs, audio request, read-only queries, action confirmation and stale-data checks passed.');
+
+const fixture={id:9,name:'Fictional Client',phone:'20123456',vehicles:[{model:'BMW',plate:'123 TU 4567'}],activated:true,archived_at:null};
+const extraWrites=[];
+const extra=async(p,method='GET',body)=>{
+ if(method!=='GET'){extraWrites.push({p,method,body});return {ok:true,saved:true,archived:true};}
+ if(p.startsWith('admin/customer?'))return {...fixture};
+ if(p.startsWith('admin/contacts?'))return {filtered:1,contacts:[fixture]};
+ if(p.startsWith('admin/history?'))return {total:1,reservations:[base]};
+ if(p.startsWith('admin/ai/reservation?'))return {...base};
+ if(p==='admin/claims')return [{id:9,name:fixture.name,phone:fixture.phone,at:42,expired:false}];
+ if(p.startsWith('admin/day?'))return {reservations:[base],expenses:[{id:5,label:'Water',amount:10000}],blocks:[{id:8,start:660,lane:1}],services};
+ throw Error(p);
+};
+const picked=await resolveAIAction({action:'payment',search:'Fictional',amount:50},extra,today);assert.equal(picked.choices[0].action.id,42);assert.equal(extraWrites.length,0);
+const profile=await resolveAIAction({action:'edit_customer',phone:fixture.phone,address:'New address'},extra,today);assert.equal(extraWrites.length,0);await profile.execute();assert.equal(extraWrites.at(-1).body.address,'New address');
+const garage=await resolveAIAction({action:'garage_delete',phone:fixture.phone,vehicle_plate:'123 TU 4567'},extra,today);await garage.execute();assert.equal(extraWrites.at(-1).method,'DELETE');
+const claim=await resolveAIAction({action:'approve_account',id:9},extra,today);await claim.execute();assert.equal(extraWrites.at(-1).body.at,42);
+const del=await resolveAIAction({action:'delete_contact',phone:fixture.phone},extra,today);await del.execute();assert.equal(extraWrites.at(-1).p,'admin/contact');
+const backup=await resolveAIAction({action:'backup'},extra,today);await backup.execute();assert.equal(extraWrites.at(-1).body.date,today);
+const expense=await resolveAIAction({action:'expense_add',label:'Water',amount:12},extra,today);await expense.execute();assert.equal(extraWrites.at(-1).body.amount,12);
+const service=await resolveAIAction({action:'service_edit',id:3,price:35},extra,today);await service.execute();assert.equal(extraWrites.at(-1).body.price,35);
+const receipt=await resolveAIAction({action:'receipt',id:42},extra,today);assert.equal(receipt.receipt.id,42);
+const exportPlan=await resolveAIAction({action:'export'},extra,today);assert.equal(exportPlan.download.type,'business');
+console.log('Expanded direct admin actions and record selection passed.');
