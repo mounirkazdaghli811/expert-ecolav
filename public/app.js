@@ -2,7 +2,7 @@ import {showAdminAI} from './admin-ai.js?v=2';
 import {createWashUI} from './wash-ui.js?v=1';
 import {makeBusinessXlsx} from './export-xlsx.js?v=3';
 import {landing} from './landing.js?v=2';
-import {enhanceLanding,wireLanding} from './landing-next.js?v=1';
+import {enhanceLanding,wireLanding} from './landing-next.js?v=2';
 import {lang,locale,tr,translateTree,installLanguage,setLanguage} from './i18n.js?v=16';
 installLanguage();
 const app=document.querySelector('#app'), nav=document.querySelector('#nav');
