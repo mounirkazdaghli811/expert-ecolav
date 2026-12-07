@@ -16,4 +16,5 @@ jobs:
         with:
           node-version: '22'
       - run: node --check server.mjs && node --check public/app.js && node --check public/export-xlsx.js && node --check admin-ai.mjs && node --check public/admin-ai.js && node --check public/admin-ai-actions.js
+      - run: node --check public/landing-next.js && node test-landing-next.mjs
       - run: node test-admin-ai.mjs && node test-client-notifications.mjs && node test-admin-checkout.mjs
