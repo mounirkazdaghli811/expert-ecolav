@@ -52,7 +52,8 @@ if(!conf('admin_hash')||(process.env.ADMIN_PASSWORD&&!match(process.env.ADMIN_PA
 if(!conf('vapid_private')){const e=createECDH('prime256v1');e.generateKeys();set('vapid_private',e.getPrivateKey().toString('base64url'));set('vapid_public',e.getPublicKey().toString('base64url'));}
 };
 if(cloud)await cloud.run(initialize,true);else initialize();
-const tz='Africa/Tunis'; const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}); const now=()=>{const p=Object.fromEntries(fmt.formatToParts(new Date()).map(x=>[x.type,x.value]));return {date:`${p.year}-${p.month}-${p.day}`,minute:+p.hour*60+ +p.minute};};
+const tz='Africa/Tunis'; const fmt=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}); const stationTime=(stamp=new Date())=>{const p=Object.fromEntries(fmt.formatToParts(stamp).map(x=>[x.type,x.value]));return {date:`${p.year}-${p.month}-${p.day}`,minute:+p.hour*60+ +p.minute};};
+const now=()=>stationTime();
 const addDay=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
 const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d+'T00:00:00Z'))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
 const phone=x=>{let p=String(x||'').replace(/[\s.()-]/g,'');p=p.replace(/^(?:\+216|00216)/,'');if(/^216\d{8}$/.test(p))p=p.slice(3);if(!/^\d{8}$/.test(p))throw Error('Numéro tunisien invalide (8 chiffres).');return p;};
@@ -61,8 +62,8 @@ const money=x=>{const n=Number(x);if(!Number.isFinite(n)||n<0||n>1000000)throw E
 const closed=d=>{const v=get('SELECT closed FROM closures WHERE date=?',d);return v?!!v.closed:new Date(d+'T12:00:00Z').getUTCDay()===0};
 function items(ids,old=[]){if(!Array.isArray(ids)||!ids.length)throw Error('Sélectionnez au moins une prestation.');const a=[...new Set(ids.map(Number))].map(id=>{const s=get('SELECT * FROM services WHERE id=? AND active=1',id);return s||old.find(x=>x.id===id)});if(a.some(x=>!x))throw Error('Prestation indisponible.');return a.map(({id,name,name_it,price,duration})=>({id,name,name_it:name_it||'',price,duration}));}
 function free(d,start,duration,exclude=0){const occupied=all("SELECT start,duration,lane FROM reservations WHERE date=? AND status='confirmed' AND id!=? UNION ALL SELECT start,duration,lane FROM blocks WHERE date=?",d,exclude,d);return [1,2].filter(l=>!occupied.some(x=>x.lane===l&&start<x.start+x.duration&&start+duration>x.start));}
-// Dynamic scheduling: exact gap starts and half-hour starts that fit in each lane.
-const WASH_OPEN=510,WASH_LAST_START=960,WASH_CLOSE=1110,ADMIN_CLOSE=1440;
+// Administrators can schedule at gap starts and half-hour intervals.
+const WASH_OPEN=480,WASH_LAST_START=960,WASH_CLOSE=1110,ADMIN_CLOSE=1440;
 function dynamicSlots(occupied,duration,notBefore=WASH_OPEN,admin=false){
  const close=admin?ADMIN_CLOSE:WASH_CLOSE,last=admin?ADMIN_CLOSE-1:WASH_LAST_START;
  if(!Number.isInteger(duration)||duration<1||duration>close-WASH_OPEN)return [];
@@ -76,11 +77,48 @@ function dynamicSlots(occupied,duration,notBefore=WASH_OPEN,admin=false){
  }
  return [...grouped].sort((a,b)=>a[0]-b[0]).map(([start,lanes])=>({start,lanes}));
 }
+const customerStarts=[480,600,720,840,960];
+function customerSlots(date,duration,exclude,current){
+ const rows=all("SELECT start,duration,lane,wash_started_at,wash_finished_at,wash_eta_at FROM reservations WHERE date=? AND status='confirmed' AND id!=? UNION ALL SELECT start,duration,lane,NULL,NULL,NULL FROM blocks WHERE date=?",date,exclude,date);
+ const earliest=date===current.date?current.minute:WASH_OPEN;
+ const grouped=new Map();
+ function localMinute(timestamp){
+  const time=stationTime(new Date(timestamp));
+  return time.date===date?time.minute:time.date<date?0:1440;
+ }
+ for(const lane of [1,2]){
+  const extra=new Set();
+  const intervals=rows.filter(row=>row.lane===lane).map(row=>{
+   let start=row.start,end=start+row.duration;
+   if(row.wash_started_at)start=Math.min(start,localMinute(row.wash_started_at));
+   if(row.wash_finished_at){
+    end=localMinute(row.wash_finished_at);
+    if(date===current.date && end===current.minute && duration<=30)extra.add(end);
+   }else if(row.wash_started_at && date===current.date){
+    if(row.wash_eta_at)end=Math.max(end,localMinute(row.wash_eta_at));
+    if(end<=current.minute)end=WASH_CLOSE;
+   }
+   return {start,end};
+  }).filter(interval=>interval.end>interval.start);
+  const free=(start,end)=>!intervals.some(i=>i.start<end && i.end>start);
+  const candidates=new Set(customerStarts);
+  for(const finish of extra){
+   const next=customerStarts.find(start=>start>finish);
+   if(next && finish>=WASH_OPEN && free(next,next+1))candidates.add(finish);
+  }
+  for(const start of candidates){
+   if(start<earliest || start+duration>WASH_CLOSE || !free(start,start+duration))continue;
+   if(!grouped.has(start))grouped.set(start,[]);
+   grouped.get(start).push(lane);
+  }
+ }
+ return [...grouped].sort(([a],[b])=>a-b).map(([start,lanes])=>({start,lanes}));
+}
 function slots(d,duration,admin=false,exclude=0,services=[]){
  if(!validDate(d)||closed(d))return [];
- const n=now();if(!admin&&d<n.date)return [];
+ const n=now();if(!admin)return d<n.date?[]:customerSlots(d,duration,exclude,n);
  const occupied=all("SELECT start,duration,lane FROM reservations WHERE date=? AND status='confirmed' AND id!=? UNION ALL SELECT start,duration,lane FROM blocks WHERE date=?",d,exclude,d);
- const earliest=!admin&&d===n.date?Math.max(WASH_OPEN,n.minute+1):WASH_OPEN;const available=dynamicSlots(occupied,duration,earliest,admin);if(exclude&&admin){const old=get("SELECT date,start,lane FROM reservations WHERE id=? AND status='confirmed'",exclude);if(old?.date===d&&old.start>=WASH_OPEN&&old.start<ADMIN_CLOSE&&old.start+duration<=ADMIN_CLOSE&&!occupied.some(x=>x.lane===old.lane&&old.start<x.start+x.duration&&old.start+duration>x.start)){const at=available.find(x=>x.start===old.start);if(at){if(!at.lanes.includes(old.lane))at.lanes.push(old.lane);at.lanes.sort()}else available.push({start:old.start,lanes:[old.lane]});available.sort((a,b)=>a.start-b.start)}}return available;
+ const available=dynamicSlots(occupied,duration,WASH_OPEN,true);if(exclude&&admin){const old=get("SELECT date,start,lane FROM reservations WHERE id=? AND status='confirmed'",exclude);if(old?.date===d&&old.start>=WASH_OPEN&&old.start<ADMIN_CLOSE&&old.start+duration<=ADMIN_CLOSE&&!occupied.some(x=>x.lane===old.lane&&old.start<x.start+x.duration&&old.start+duration>x.start)){const at=available.find(x=>x.start===old.start);if(at){if(!at.lanes.includes(old.lane))at.lanes.push(old.lane);at.lanes.sort()}else available.push({start:old.start,lanes:[old.lane]});available.sort((a,b)=>a.start-b.start)}}return available;
 }
 function availabilityCalendar(from,duration,admin=false,exclude=0,services=[]){
 return Array.from({length:7},(_,i)=>{const date=addDay(from,i),isClosed=closed(date),available=slots(date,duration,admin,exclude,services);return {date,closed:isClosed,slots:available,lanes:[1,2].map(lane=>({lane,count:available.filter(slot=>slot.lanes.includes(lane)).length}))};});
@@ -159,7 +197,7 @@ if(p==='reservations'&&m==='POST'){const r=reserve(b,s);if(s.role==='client'){co
 if(p==='client/pickup'&&s.role==='client'&&m==='POST'){const id=integer(b.id,1,1e9),r=get('SELECT * FROM reservations WHERE id=? AND customer_id=?',id,s.customer_id);if(!r||r.status!=='confirmed'||r.wash_finished_at)throw Error('Réservation indisponible.');if(b.consent===false){run('UPDATE reservations SET pickup_consent=0,pickup_minutes=NULL,pickup_measured_at=NULL,pickup_method=NULL,pickup_language=NULL WHERE id=?',id);return {ok:true};}if(b.consent!==true||!validCoordinates(b.lat,b.lon))throw Error('Autorisation GPS requise.');if(r.pickup_sent_at)throw Error('Le rappel a déjà été traité.');const station=stationGPS();if(!station)throw Error('Position GPS de la station non configurée.');if(limited('pickup:'+s.customer_id,4,60000))throw Error('Patientez avant de recalculer le trajet.');const result=await travelEstimate(b.lat,b.lon,station);run('UPDATE reservations SET pickup_consent=1,pickup_minutes=?,pickup_measured_at=?,pickup_method=?,pickup_language=? WHERE id=?',result.minutes,new Date().toISOString(),result.method,b.language==='it'?'it':'fr',id);afterCommit.push(()=>pickupTick());return {ok:true,...result};}
 if(p==='history'&&s.role==='client'&&m==='GET'){const n=now();return listRes(requireDate(q.get('from')||'2000-01-01'),requireDate(q.get('to')||'2099-12-31'),s.customer_id).map(r=>({...r,can_change:canClientChange(r,n)}));}
 if(p==='client/reservation-availability'&&s.role==='client'&&m==='GET'){const r=ownChangeableReservation(q.get('id'),s),from=requireDate(q.get('from'));if(from<now().date)throw Error('Choisissez une date à partir d’aujourd’hui.');return {days:availabilityCalendar(from,r.duration,false,r.id,JSON.parse(r.items)),duration:r.duration,today:now().date};}
-if(p==='client/reservation'&&s.role==='client'&&(m==='PUT'||m==='DELETE')){const result=transaction(()=>{const old=ownChangeableReservation(b.id,s);if(m==='DELETE'){if(b.confirm!==true)throw Error('Confirmation obligatoire.');run("UPDATE reservations SET status='cancelled' WHERE id=?",old.id);}else{const date=requireDate(b.date),start=integer(b.start,510,1109),lane=integer(b.lane,1,2),n=now();if(date<n.date||(date===n.date&&start<=n.minute))throw Error('Choisissez un créneau futur.');const slot=slots(date,old.duration,false,old.id,JSON.parse(old.items)).find(x=>x.start===start);if(!slot?.lanes.includes(lane))throw Error('Ce créneau n’est plus disponible. Choisissez une autre heure ou piste.');run('UPDATE reservations SET date=?,start=?,lane=? WHERE id=?',date,start,lane,old.id);}return {old,saved:rowRes(get('SELECT r.*,c.name,c.phone FROM reservations r JOIN customers c ON c.id=r.customer_id WHERE r.id=?',old.id))};});const cancelled=m==='DELETE',message=reservationPush(result.saved);message.title=(cancelled?'Réservation annulée':'Réservation modifiée')+' · n° '+result.saved.id;if(!cancelled)message.body+='\nAncien rendez-vous : '+result.old.date+' · '+String(Math.floor(result.old.start/60)).padStart(2,'0')+':'+String(result.old.start%60).padStart(2,'0')+' · Piste '+result.old.lane;afterCommit.push(()=>notify(message).catch(()=>console.error('Push delivery failed.')));queueCustomerNotification(result.saved,cancelled?'cancel':'move',afterCommit);return {ok:true,id:result.saved.id,date:result.saved.date,start:result.saved.start,lane:result.saved.lane};}
+if(p==='client/reservation'&&s.role==='client'&&(m==='PUT'||m==='DELETE')){const result=transaction(()=>{const old=ownChangeableReservation(b.id,s);if(m==='DELETE'){if(b.confirm!==true)throw Error('Confirmation obligatoire.');run("UPDATE reservations SET status='cancelled' WHERE id=?",old.id);}else{const date=requireDate(b.date),start=integer(b.start,WASH_OPEN,WASH_LAST_START),lane=integer(b.lane,1,2),n=now();if(date<n.date||(date===n.date&&start<n.minute))throw Error('Choisissez un créneau futur.');const slot=slots(date,old.duration,false,old.id,JSON.parse(old.items)).find(x=>x.start===start);if(!slot?.lanes.includes(lane))throw Error('Ce créneau n’est plus disponible. Choisissez une autre heure ou piste.');run('UPDATE reservations SET date=?,start=?,lane=? WHERE id=?',date,start,lane,old.id);}return {old,saved:rowRes(get('SELECT r.*,c.name,c.phone FROM reservations r JOIN customers c ON c.id=r.customer_id WHERE r.id=?',old.id))};});const cancelled=m==='DELETE',message=reservationPush(result.saved);message.title=(cancelled?'Réservation annulée':'Réservation modifiée')+' · n° '+result.saved.id;if(!cancelled)message.body+='\nAncien rendez-vous : '+result.old.date+' · '+String(Math.floor(result.old.start/60)).padStart(2,'0')+':'+String(result.old.start%60).padStart(2,'0')+' · Piste '+result.old.lane;afterCommit.push(()=>notify(message).catch(()=>console.error('Push delivery failed.')));queueCustomerNotification(result.saved,cancelled?'cancel':'move',afterCommit);return {ok:true,id:result.saved.id,date:result.saved.date,start:result.saved.start,lane:result.saved.lane};}
 if(s.role!=='admin')throw Error('Accès administrateur requis.');
 if(p==='admin/ai/reservation'&&m==='GET'){const id=integer(q.get('id'),1,1e9),r=get('SELECT r.*,c.name,c.phone,c.language AS client_language FROM reservations r JOIN customers c ON c.id=r.customer_id WHERE r.id=?',id);if(!r)throw Error('Réservation introuvable.');return rowRes(r);}
 if(p==='admin/pickup-station'&&m==='GET')return {position:stationGPS(),roadRouting:!!process.env.GOOGLE_ROUTES_API_KEY};
