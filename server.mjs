@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS subscriptions(endpoint TEXT PRIMARY KEY,body TEXT NOT
 CREATE TABLE IF NOT EXISTS closures(date TEXT PRIMARY KEY,closed INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS day_backups(date TEXT PRIMARY KEY,saved_at TEXT NOT NULL,payload TEXT NOT NULL);`);
 const get=(q,...a)=>db.prepare(q).get(...a), all=(q,...a)=>db.prepare(q).all(...a), run=(q,...a)=>db.prepare(q).run(...a);
+if(!all('PRAGMA table_info(blocks)').some(column=>column.name==='released_at'))db.exec('ALTER TABLE blocks ADD COLUMN released_at TEXT');
 const customerColumns=all('PRAGMA table_info(customers)').map(x=>x.name);
 if(!customerColumns.includes('contact_archived_at'))db.exec('ALTER TABLE customers ADD COLUMN contact_archived_at TEXT');
 for(const [name,type] of [['password_hash','TEXT'],['password_salt','TEXT'],['activation_hash','TEXT'],['activation_salt','TEXT'],['activation_expires','INTEGER'],['first_name',"TEXT NOT NULL DEFAULT ''"],['last_name',"TEXT NOT NULL DEFAULT ''"],['address',"TEXT NOT NULL DEFAULT ''"],['vehicle',"TEXT NOT NULL DEFAULT ''"],['vehicles_json',"TEXT NOT NULL DEFAULT '[]'"]])if(!customerColumns.includes(name))db.exec(`ALTER TABLE customers ADD COLUMN ${name} ${type}`);
@@ -79,7 +80,7 @@ function dynamicSlots(occupied,duration,notBefore=WASH_OPEN,admin=false){
 }
 const customerStarts=[WASH_OPEN,600,720,840,960];
 function customerSlots(date,duration,exclude,current){
- const rows=all("SELECT start,duration,lane,wash_started_at,wash_finished_at,wash_eta_at FROM reservations WHERE date=? AND status='confirmed' AND id!=? UNION ALL SELECT start,duration,lane,NULL,NULL,NULL FROM blocks WHERE date=?",date,exclude,date);
+ const rows=all("SELECT start,duration,lane,wash_started_at,wash_finished_at,wash_eta_at FROM reservations WHERE date=? AND status='confirmed' AND id!=? UNION ALL SELECT start,duration,lane,NULL,released_at,NULL FROM blocks WHERE date=?",date,exclude,date);
  const earliest=date===current.date?current.minute:WASH_OPEN;
  const grouped=new Map();
  function localMinute(timestamp){
@@ -93,7 +94,7 @@ function customerSlots(date,duration,exclude,current){
    if(row.wash_started_at)start=Math.min(start,localMinute(row.wash_started_at));
    if(row.wash_finished_at){
     end=localMinute(row.wash_finished_at);
-    if(date===current.date && end===current.minute && duration<=30)extra.add(end);
+    if(date===current.date && end<=current.minute && duration<=30)extra.add(end);
    }else if(row.wash_started_at && date===current.date){
     if(row.wash_eta_at)end=Math.max(end,localMinute(row.wash_eta_at));
     if(end<=current.minute)end=WASH_CLOSE;
@@ -104,7 +105,7 @@ function customerSlots(date,duration,exclude,current){
   const candidates=new Set(customerStarts);
   for(const finish of extra){
    const next=customerStarts.find(start=>start>finish);
-   if(next && finish>=WASH_OPEN && free(next,next+1))candidates.add(finish);
+   if(next && current.minute<next && finish>=WASH_OPEN && free(finish,current.minute+duration) && free(next,next+1))candidates.add(current.minute);
   }
   for(const start of candidates){
    if(start<earliest || start+duration>WASH_CLOSE || !free(start,start+duration))continue;
@@ -249,7 +250,15 @@ if(p==='admin/reservation'&&m==='DELETE'){const id=integer(b.id,1,1e9),r=get('SE
 if(p==='admin/reservation-discount'&&m==='POST'){if(b.confirm!==true)throw Error('Confirmation obligatoire.');return transaction(()=>{const id=integer(b.id,1,1e9),r=get('SELECT * FROM reservations WHERE id=?',id);if(!r||r.status!=='confirmed'||r.paid_at)throw Error('Réservation non modifiable ou déjà encaissée.');if(b.expected_total!==r.total||b.expected_discount!==(r.discount_amount||0))throw Error('Le tarif a changé. Actualisez.');if(typeof b.amount!=='number'||!Number.isFinite(b.amount)||b.amount<0)throw Error('Remise invalide.');const gross=r.total+(r.discount_amount||0),amount=money(b.amount);if(amount>gross)throw Error('La remise dépasse le prix initial.');const reason=txt(b.reason,200);run('UPDATE reservations SET total=?,discount_amount=?,discount_reason=? WHERE id=?',gross-amount,amount,reason,id);return {ok:true,reservation:rowRes(get('SELECT * FROM reservations WHERE id=?',id))};});}
 if(p==='admin/reservation-payment'&&m==='POST'){if(b.confirm!==true)throw Error('Confirmation obligatoire.');return transaction(()=>{const id=integer(b.id,1,1e9),r=get('SELECT * FROM reservations WHERE id=?',id);if(!r||r.status!=='confirmed')throw Error('Réservation indisponible.');if(r.paid_at)throw Error('Paiement déjà confirmé.');if(b.expected_total!==r.total)throw Error('Le montant a changé. Actualisez.');if(typeof b.received!=='number'||!Number.isFinite(b.received)||b.received<0)throw Error('Montant reçu invalide.');const received=money(b.received);if(received<r.total)throw Error('Montant reçu inférieur au montant dû.');const change=received-r.total;run('UPDATE reservations SET paid_at=?,cash_received=?,cash_change=? WHERE id=?',new Date().toISOString(),received,change,id);return {ok:true,reservation:rowRes(get('SELECT * FROM reservations WHERE id=?',id))};});}
 if(p==='admin/block'&&m==='POST')return transaction(()=>{const d=requireDate(b.date),start=integer(b.start,WASH_OPEN,ADMIN_CLOSE-1),duration=integer(b.duration,1,600),lane=integer(b.lane,1,2);if(start+duration>ADMIN_CLOSE||!free(d,start,duration).includes(lane))throw Error('Créneau incompatible ou piste occupée.');run('INSERT INTO blocks(date,start,duration,lane,notes) VALUES(?,?,?,?,?)',d,start,duration,lane,txt(b.notes));return {ok:true};});
-if(p==='admin/block'&&m==='DELETE'){run('DELETE FROM blocks WHERE id=?',integer(b.id,1,1e9));return {ok:true};}
+if(p==='admin/block'&&m==='DELETE'){
+ const id=integer(b.id,1,1e9),block=get('SELECT * FROM blocks WHERE id=?',id);
+ if(!block || block.released_at)return {ok:true};
+ const stamp=new Date(),current=stationTime(stamp);
+ if(block.date===current.date && block.start<=current.minute && current.minute<block.start+block.duration){
+  run('UPDATE blocks SET duration=?,released_at=? WHERE id=?',current.minute-block.start,stamp.toISOString(),id);
+ }else run('DELETE FROM blocks WHERE id=?',id);
+ return {ok:true};
+}
 if(p==='admin/closure'&&m==='POST'){const d=requireDate(b.date);if(b.closed&&d>=now().date&&get("SELECT id FROM reservations WHERE date=? AND status='confirmed'",d))throw Error('Annulez ou déplacez les réservations avant de fermer la journée.');run('INSERT INTO closures VALUES(?,?) ON CONFLICT(date) DO UPDATE SET closed=excluded.closed',d,b.closed?1:0);return {ok:true};}
 if(p==='admin/expense'&&m==='POST'){const d=requireDate(b.date),label=txt(b.label);if(!label)throw Error('Libellé obligatoire.');run('INSERT INTO expenses(date,label,amount) VALUES(?,?,?)',d,label,money(b.amount));return {ok:true};}
 if(p==='admin/expense'&&m==='DELETE'){run('DELETE FROM expenses WHERE id=?',integer(b.id,1,1e9));return {ok:true};}
