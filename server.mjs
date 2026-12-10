@@ -63,7 +63,7 @@ const closed=d=>{const v=get('SELECT closed FROM closures WHERE date=?',d);retur
 function items(ids,old=[]){if(!Array.isArray(ids)||!ids.length)throw Error('Sélectionnez au moins une prestation.');const a=[...new Set(ids.map(Number))].map(id=>{const s=get('SELECT * FROM services WHERE id=? AND active=1',id);return s||old.find(x=>x.id===id)});if(a.some(x=>!x))throw Error('Prestation indisponible.');return a.map(({id,name,name_it,price,duration})=>({id,name,name_it:name_it||'',price,duration}));}
 function free(d,start,duration,exclude=0){const occupied=all("SELECT start,duration,lane FROM reservations WHERE date=? AND status='confirmed' AND id!=? UNION ALL SELECT start,duration,lane FROM blocks WHERE date=?",d,exclude,d);return [1,2].filter(l=>!occupied.some(x=>x.lane===l&&start<x.start+x.duration&&start+duration>x.start));}
 // Administrators can schedule at gap starts and half-hour intervals.
-const WASH_OPEN=480,WASH_LAST_START=960,WASH_CLOSE=1110,ADMIN_CLOSE=1440;
+const WASH_OPEN=510,WASH_LAST_START=960,WASH_CLOSE=1110,ADMIN_CLOSE=1440;
 function dynamicSlots(occupied,duration,notBefore=WASH_OPEN,admin=false){
  const close=admin?ADMIN_CLOSE:WASH_CLOSE,last=admin?ADMIN_CLOSE-1:WASH_LAST_START;
  if(!Number.isInteger(duration)||duration<1||duration>close-WASH_OPEN)return [];
@@ -77,7 +77,7 @@ function dynamicSlots(occupied,duration,notBefore=WASH_OPEN,admin=false){
  }
  return [...grouped].sort((a,b)=>a[0]-b[0]).map(([start,lanes])=>({start,lanes}));
 }
-const customerStarts=[480,600,720,840,960];
+const customerStarts=[WASH_OPEN,600,720,840,960];
 function customerSlots(date,duration,exclude,current){
  const rows=all("SELECT start,duration,lane,wash_started_at,wash_finished_at,wash_eta_at FROM reservations WHERE date=? AND status='confirmed' AND id!=? UNION ALL SELECT start,duration,lane,NULL,NULL,NULL FROM blocks WHERE date=?",date,exclude,date);
  const earliest=date===current.date?current.minute:WASH_OPEN;
