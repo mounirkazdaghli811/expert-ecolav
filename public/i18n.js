@@ -1,4 +1,5 @@
 const translations={
+  "Les tarifs indiqués correspondent à un niveau de salissure standard. La station se réserve le droit de facturer un supplément adapté dans le cas où l’état du véhicule nécessiterait un temps d’intervention ou des produits spécifiques supplémentaires.": "Le tariffe indicate si riferiscono a un livello di sporco standard. La stazione di lavaggio si riserva il diritto di applicare un supplemento proporzionato qualora le condizioni del veicolo richiedano più tempo per il lavaggio o l’utilizzo di ulteriori prodotti specifici.",
   "Notifications": "Notifiche",
   "Contacts": "Contatti",
   "Historique": "Cronologia",
