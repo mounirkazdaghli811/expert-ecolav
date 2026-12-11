@@ -1,4 +1,7 @@
 const translations={
+  "Client passager": "Cliente occasionale",
+  "Indiquez un téléphone ou une immatriculation.": "Inserisci un numero di telefono o una targa.",
+  "Immatriculation obligatoire.": "La targa è obbligatoria.",
   "Supplément": "Supplemento",
   "Modifier le supplément": "Modifica il supplemento",
   "Supplément (TND)": "Supplemento (TND)",
