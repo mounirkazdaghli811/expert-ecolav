@@ -1,4 +1,9 @@
 const translations={
+  "Le modèle seul suffit. Numéro et immatriculation facultatifs.": "Basta il modello. Numero e targa sono facoltativi.",
+  "Indiquez le modèle, un numéro ou une immatriculation.": "Inserisci il modello, un numero o una targa.",
+  "Numéro libre ou téléphone": "Numero a scelta o telefono",
+  "Numéro invalide.": "Numero non valido.",
+  "Indiquez un numéro ou une immatriculation.": "Inserisci un numero o una targa.",
   "Client passager": "Cliente occasionale",
   "Indiquez un téléphone ou une immatriculation.": "Inserisci un numero di telefono o una targa.",
   "Immatriculation obligatoire.": "La targa è obbligatoria.",
