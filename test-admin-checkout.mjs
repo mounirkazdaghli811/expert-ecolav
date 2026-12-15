@@ -7,6 +7,8 @@ const dir=mkdtempSync(path.join(tmpdir(),'ecolav-checkout-'));
 const port=18767;
 const env={...process.env,DATA_DIR:dir,PORT:String(port),ADMIN_PASSWORD:'test-admin-only-12345',HOST:'127.0.0.1'};
 delete env.DATABASE_URL;delete env.RENDER;
+for (const k of ['AI_VERIFY_UNTIL','GEMINI_API_KEY','CLOUDFLARE_API_TOKEN','XAI_API_KEY','GROQ_MODEL']) delete env[k];
+env.GROQ_API_KEY='mock-groq-only';
 const p=spawn(process.execPath,['server.mjs'],{env,stdio:['ignore','pipe','inherit']});
 try{
  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('server startup timeout')),15000);p.stdout.on('data',v=>{if(String(v).includes('http://')){clearTimeout(timer);resolve()}});p.once('exit',()=>{clearTimeout(timer);reject(Error('server exited'))})});
@@ -15,6 +17,9 @@ try{
  await a('admin-login','POST',{password:env.ADMIN_PASSWORD});
  await anon('admin/ai/status','GET',undefined,401);
  const aiStatus=await a('admin/ai/status');assert.equal(aiStatus.model,'qwen/qwen3.8-27b');assert.equal(aiStatus.voice,'whisper-large-v3');
+ assert.deepEqual(aiStatus.providers,['Groq']);assert.equal(aiStatus.configured,true);
+ assert.ok(!JSON.stringify(aiStatus).includes(env.GROQ_API_KEY));
+ await a('admin/ai/chat','POST',{text:' '},400);
  await anon('admin/ai/chat','POST',{text:'hello'},401);
  await anon('admin/ai/voice','POST',{audio:'abc',mime:'audio/webm'},401);
  const date='2028-01-03';

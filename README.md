@@ -1,5 +1,22 @@
 # L’Expert Eco’Lav — version 2.0
 
+## EcoLav AI dans l’administration
+
+Ouvrez **Accès administrateur → EcoLav AI**. Essayez « Montre le planning de demain ». L’assistant affiche le service qui a interprété la commande. Vérifiez les détails avant de confirmer une modification.
+
+Les clés restent dans les variables d’environnement du serveur. Configurez uniquement les services souhaités, puis déployez le site. L’ordre de traitement est le suivant.
+
+| Service | Variables requises | Modèle facultatif |
+| --- | --- | --- |
+| Gemini | `GEMINI_API_KEY` | `GEMINI_MODEL` |
+| Cloudflare Workers AI | `CLOUDFLARE_ACCOUNT_ID` et `CLOUDFLARE_API_TOKEN` | `CLOUDFLARE_MODEL` |
+| Groq | `GROQ_API_KEY` | `GROQ_MODEL` |
+| Grok (xAI) | `XAI_API_KEY` | `XAI_MODEL` |
+
+En cas d’échec technique ou de réponse illisible, le serveur essaie le service suivant. Chaque tentative peut consommer du quota. Elle transmet la commande, les six derniers messages au maximum, la date et le catalogue actif. Évitez toute donnée personnelle inutile. Groq Whisper reçoit uniquement les enregistrements vocaux. Corrigez la transcription avant l’envoi. Le serveur ne répète aucune écriture lors du changement de service.
+
+Exécutez `node test-admin-ai.mjs` pour tester les réponses simulées. Pour vérifier les accès lors d’un déploiement, définissez temporairement `AI_VERIFY_UNTIL` à une date ISO UTC dans les dix prochaines minutes. Chaque démarrage pendant ce délai envoie une demande fictive de planning à chaque service configuré. Les journaux indiquent uniquement le nom du fournisseur et le résultat du test. Cette vérification est désactivée par défaut et expire automatiquement.
+
 Application française de réservation et gestion de station de lavage. Cette version conserve les prestations, tarifs, planning, rapports, dépenses, reçus et import vCard de la version 1, et ajoute le logo fourni, les mots de passe clients, l’activation sécurisée des anciens comptes et la préparation au déploiement HTTPS.
 
 ## Mise à jour sur Windows (conserver les données)
