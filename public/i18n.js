@@ -1,4 +1,8 @@
 const translations={
+  "Créneau bloqué": "Fascia oraria bloccata",
+  "Transformer en réservation": "Trasforma in prenotazione",
+  "Débloquer": "Sblocca",
+  "Ce blocage a changé. Actualisez le planning.": "Il blocco è cambiato. Aggiorna il calendario.",
   "Le modèle seul suffit. Numéro et immatriculation facultatifs.": "Basta il modello. Numero e targa sono facoltativi.",
   "Indiquez le modèle, un numéro ou une immatriculation.": "Inserisci il modello, un numero o una targa.",
   "Numéro libre ou téléphone": "Numero a scelta o telefono",
