@@ -3,6 +3,15 @@ export {AI_MODEL, VOICE_MODEL} from './ai-providers.mjs';
 // The model interprets instructions only. It is never granted direct tools or database access.
 export const AI_ACTIONS=Object.freeze(['clarify','help','planning','revenue','contacts','customer','reservation','book','move','cancel','discount','payment','wash_start','wash_remaining','wash_finish','open','find_reservation','availability','edit_customer','delete_contact','restore_contact','garage_add','garage_edit','garage_delete','claims','approve_account','reject_account','pickup','receipt','backup','export','expense_add','expense_delete','block_add','block_delete','close_day','open_day','service_add','service_edit','service_disable','archive_reservation']);
 const schema={action:'one supported action',reply:'brief question or explanation in the language of the user',id:'exact reservation ID (integer)',date:'YYYY-MM-DD',start:'minutes after midnight',lane:'1 or 2',services:'array of service IDs',phone:'Tunisian phone number',name:'customer name',vehicle_model:'vehicle model',vehicle_plate:'registration plate',amount:'TND amount',minutes:'remaining minutes',search:'customer search text',target:'dashboard|contacts|claims|reports|history|backup|comparison|settings',address:'new address',first_name:'new first name',last_name:'new last name',new_phone:'new phone',previous_plate:'old plate',language:'fr or it',label:'expense label',duration:'minutes',price:'service price TND',notes:'reason or notes',account:'active|pending|inactive|all',approve:'boolean',from:'YYYY-MM-DD',to:'YYYY-MM-DD'};
+// Cloudflare accepts a JSON Schema directly on the native Workers AI endpoint.
+const properties=Object.fromEntries(Object.keys(schema).map(k=>[k,{type:'string'}]));
+properties.action={type:'string',enum:AI_ACTIONS};
+for(const k of ['id','start','lane','minutes','duration'])properties[k]={type:'integer'};
+for(const k of ['amount','price'])properties[k]={type:'number'};
+properties.approve={type:'boolean'};
+properties.services={type:'array',items:{type:'integer'}};
+const intentSchema={type:'object',properties,required:['action'],additionalProperties:false};
+
 export function validateIntent(x){
  if(!x||typeof x!=='object'||Array.isArray(x)||!AI_ACTIONS.includes(x.action))throw Error('Invalid AI action.');
  const a={action:x.action,reply:typeof x.reply==='string'?x.reply.slice(0,1200):''};
@@ -36,11 +45,11 @@ function commandMessages({text,history,today,services}){
  return [{role:'system',content:system},...recent,{role:'user',content:text.trim()}];
 }
 export async function interpretCommand(input,opts={}){
- return interpretWithFallback(commandMessages(input),validateIntent,opts);
+ return interpretWithFallback(commandMessages(input),validateIntent,intentSchema,opts);
 }
 export async function checkAdminAI(opts={}){
  const messages=commandMessages({text:'Montre le planning du 5 janvier 2030.',today:'2030-01-03',services:[]});
- return verifyProviders(messages,validateIntent,opts);
+ return verifyProviders(messages,validateIntent,intentSchema,opts);
 }
 export async function transcribeCommand({audio,mime,language},opts={}){
  const formats={'audio/webm':'webm','video/webm':'webm','audio/mp4':'m4a','audio/m4a':'m4a','audio/ogg':'ogg','audio/wav':'wav','audio/mpeg':'mp3'};

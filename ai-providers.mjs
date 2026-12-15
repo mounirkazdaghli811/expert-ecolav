@@ -5,12 +5,13 @@ const clean = value => typeof value === 'string' ? value.trim() : '';
 
 function providers(env) {
   const account = clean(env.CLOUDFLARE_ACCOUNT_ID);
+  const cfModel = clean(env.CLOUDFLARE_MODEL) || '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+  const validCF = /^[0-9a-f]{32}$/i.test(account) && /^@(cf|hf)\/[\w-]+\/[\w-][\w.-]*$/.test(cfModel);
   const entries = [
     ['Gemini', env.GEMINI_API_KEY, clean(env.GEMINI_MODEL) || 'gemini-3.1-flash-lite',
       'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'],
-    ['Cloudflare Workers AI', /^[0-9a-f]{32}$/i.test(account) ? env.CLOUDFLARE_API_TOKEN : '',
-      clean(env.CLOUDFLARE_MODEL) || '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
-      'https://api.cloudflare.com/client/v4/accounts/' + account + '/ai/v1/chat/completions'],
+    ['Cloudflare Workers AI', validCF ? env.CLOUDFLARE_API_TOKEN : '', cfModel,
+      'https://api.cloudflare.com/client/v4/accounts/' + account + '/ai/run/' + cfModel],
     ['Groq', env.GROQ_API_KEY, clean(env.GROQ_MODEL) || AI_MODEL,
       'https://api.groq.com/openai/v1/chat/completions'],
     ['Grok (xAI)', env.XAI_API_KEY, clean(env.XAI_MODEL) || 'grok-4.7',
@@ -34,11 +35,14 @@ function failure(message, status, reason, retry = true) {
   return Object.assign(new Error(message), {status, reason, retry});
 }
 
-async function attempt(p, messages, validate, fetcher, timeout) {
-  const body = {model: p.model, messages, response_format: {type: 'json_object'}};
-  if (p.name === 'Gemini' || p.name === 'Cloudflare Workers AI') body.max_tokens = 1800;
+async function attempt(p, messages, validate, schema, fetcher, timeout) {
+  const workersAI = p.name === 'Cloudflare Workers AI';
+  const body = workersAI
+    ? {messages, response_format: {type: 'json_schema', json_schema: schema}}
+    : {model: p.model, messages, response_format: {type: 'json_object'}};
+  if (p.name === 'Gemini' || workersAI) body.max_tokens = 1800;
   else body.max_completion_tokens = 1800;
-  if (p.name === 'Cloudflare Workers AI' || p.name === 'Groq') body.temperature = 0.1;
+  if (workersAI || p.name === 'Groq') body.temperature = 0.1;
   const signal = AbortSignal.timeout(timeout);
   let response;
   try {
@@ -59,23 +63,35 @@ async function attempt(p, messages, validate, fetcher, timeout) {
   let choice;
   try {
     const data = await response.json();
-    choice = (data.choices ?? data.result?.choices)?.[0];
+    if (workersAI && data.result?.response != null) {
+      choice = {message: {content: data.result.response}};
+    } else {
+      choice = (data.choices ?? data.result?.choices)?.[0];
+    }
   } catch {
     throw failure('Invalid response from AI provider.', 502, 'unreadable response');
   }
   if (choice?.message?.refusal || ['content_filter','safety'].includes(choice?.finish_reason)) {
     throw failure('Command declined. Rephrase the command.', 422, 'declined', false);
   }
+  const raw = choice?.message?.content;
+  if (raw == null || (choice.finish_reason && choice.finish_reason !== 'stop')) {
+    throw failure('AI response could not be validated. Rephrase the command.', 502, 'missing or truncated content');
+  }
+  let parsed;
   try {
-    if (choice?.finish_reason && choice.finish_reason !== 'stop') throw Error();
-    const raw = choice.message.content;
-    return validate(typeof raw === 'string' ? JSON.parse(raw) : raw);
+    parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  } catch {
+    throw failure('AI response could not be validated. Rephrase the command.', 502, 'invalid JSON');
+  }
+  try {
+    return validate(parsed);
   } catch {
     throw failure('AI response could not be validated. Rephrase the command.', 502, 'invalid action');
   }
 }
 
-export async function interpretWithFallback(messages, validate, {env = process.env, fetcher = fetch} = {}) {
+export async function interpretWithFallback(messages, validate, schema, {env = process.env, fetcher = fetch} = {}) {
   const chain = providers(env);
   if (!chain.length) throw failure('AI API key not configured.', 503, 'no providers');
   const attempted = [];
@@ -84,7 +100,7 @@ export async function interpretWithFallback(messages, validate, {env = process.e
   for (const p of chain) {
     attempted.push(p.name);
     try {
-      const intent = await attempt(p, messages, validate, fetcher, timeout);
+      const intent = await attempt(p, messages, validate, schema, fetcher, timeout);
       return {...intent, provider: p.name, attempted};
     } catch (error) {
       if (!error.retry || attempted.length === chain.length) throw error;
@@ -93,13 +109,13 @@ export async function interpretWithFallback(messages, validate, {env = process.e
 }
 
 // Optional, time-limited check during a release. No admin session, customer data or actions.
-export async function verifyProviders(messages, validate, {env = process.env, fetcher = fetch, log = console.info} = {}) {
+export async function verifyProviders(messages, validate, schema, {env = process.env, fetcher = fetch, log = console.info} = {}) {
   const remaining = Date.parse(env.AI_VERIFY_UNTIL) - Date.now();
   if (!(remaining > 0 && remaining <= 600000)) return;
   await Promise.all(providers(env).map(async p => {
     let outcome;
     try {
-      const intent = await attempt(p, messages, validate, fetcher, 12000);
+      const intent = await attempt(p, messages, validate, schema, fetcher, 12000);
       outcome = intent.action === 'planning' && intent.date === '2030-01-05' ? 'OK' : 'unexpected action';
     } catch (err) {
       outcome = err.reason || 'unavailable';

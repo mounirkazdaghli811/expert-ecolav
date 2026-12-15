@@ -37,7 +37,7 @@ const out = await interpretCommand(input,{env,fetcher:async (url,options)=>{
 }});
 assert.deepEqual(calls.map(c=>c.url),[
   'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-  'https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/ai/v1/chat/completions',
+  'https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast',
   'https://api.groq.com/openai/v1/chat/completions','https://api.x.ai/v1/chat/completions'
 ]);
 for(const [i,{options}] of calls.entries()){
@@ -45,7 +45,15 @@ for(const [i,{options}] of calls.entries()){
   assert.equal(options.redirect,'error');
   assert.ok(options.signal instanceof AbortSignal);
   const body=JSON.parse(options.body);
-  assert.equal(body.response_format.type,'json_object');
+  if (i===1) {
+    assert.equal(body.response_format.type,'json_schema');
+    assert.equal(body.model,undefined);
+    const schema=body.response_format.json_schema;
+    assert.deepEqual(schema.required,['action']);
+    assert.ok(schema.properties.action.enum.includes('planning'));
+    assert.equal(schema.properties.amount.type,'number');
+    assert.equal(schema.properties.services.items.type,'integer');
+  } else assert.equal(body.response_format.type,'json_object');
   assert.equal(body.messages.at(-1).content,input.text);
   assert.equal(body.messages.filter(m=>m.role==='system').length,1);
   assert.ok(!/forbidden|hidden|fake-/.test(options.body));
@@ -87,8 +95,13 @@ await assert.rejects(interpretCommand(input,{env,fetcher:async()=>{
 assert.equal(attempts,4);
 const onlyCF={CLOUDFLARE_ACCOUNT_ID:env.CLOUDFLARE_ACCOUNT_ID,CLOUDFLARE_API_TOKEN:env.CLOUDFLARE_API_TOKEN};
 const cf=await interpretCommand(input,{env:onlyCF,fetcher:async()=>Response.json({
- result:{choices:[{message:{content:{action:'help'}}}]}
+ result:{response:{action:'help'}}
 })});
+assert.equal(aiStatus({...onlyCF,CLOUDFLARE_MODEL:'@cf/../../wrong'}).configured,false);
+const native=await interpretCommand(input,{env:onlyCF,fetcher:async()=>Response.json({
+ result:{response:JSON.stringify({action:'planning',date:'2030-01-05'})}
+})});
+assert.equal(native.date,'2030-01-05');
 assert.equal(cf.provider,names[1]);assert.equal(cf.action,'help');
 
 const logs=[],probes=[];
