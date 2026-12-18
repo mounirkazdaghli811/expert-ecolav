@@ -1,9 +1,15 @@
-import { earnPoints, rewards, tiers, tier } from './loyalty-rules.js';
+import { earnPoints, rewards, tiers, tier } from './loyalty-rules.js?v=2';
 
 const words = (fr, it) =>
   `<span data-no-translate class="lp-fr">${fr}</span><span data-no-translate class="lp-it">${it}</span>`;
 const icons = { express: 'gift', vacuum: 'sparkles', scent: 'sparkle', premium: 'badge-check' };
 const icon = (name) => `<img alt="" width="22" height="22" src="/loyalty/${name}.svg">`;
+const eligibility = () => words(
+  'Le programme de fidélité est réservé aux clients ayant un compte vérifié. Les réservations en mode « Client passager » ne rapportent aucun point.',
+  'Il programma fedeltà è riservato ai clienti con un account verificato. Le prenotazioni come «Cliente occasionale» non danno diritto a punti.',
+);
+export const guestNotice = () =>
+  `<aside id="guest-loyalty" class="lp-guest">${icon('star')}<div>${eligibility()}</div></aside>`;
 const level = (balance) => {
   const [, fr, it] = tiers.find((t) => t[0] === tier(balance));
   return words(fr, it);
@@ -26,7 +32,7 @@ const rewardList = (account) =>
 export const landingLoyalty = () => `<section id="fidelite" class="future-section nx-section lp">
   <div class="section-heading"><div><div class="eyebrow">ECOLAV / ${words('FIDÉLITÉ', 'FEDELTÀ')}</div>
   <h2>${words('Vos lavages vous récompensent.', 'I tuoi lavaggi ti premiano.')}</h2></div>
-  <p>${words('Réservez avec votre compte. Après le paiement en station, échangez vos points contre un bon à présenter sur place.', 'Prenota con il tuo account. Dopo il pagamento in sede, converti i tuoi punti in un buono da presentare in stazione.')}</p></div>
+  <p>${eligibility()}</p></div>
   ${rewardList()}
   <div class="lp-between lp-footer"><span>${rate()}</span><button type="button" data-home="book" class="outline">${words('Accéder à mon compte', 'Accedi al mio account')} ↗</button></div>
 </section>`;

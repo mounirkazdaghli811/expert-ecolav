@@ -17,8 +17,11 @@ export function loyaltyStore(db) {
   const stats = db.prepare(`SELECT coalesce(sum(points),0) balance,
     coalesce(sum(CASE WHEN points>0 THEN points ELSE 0 END),0) earned,
     coalesce(max(id),0) revision FROM loyalty_events WHERE customer_id=?`);
+  // An admin may book for a contact who has not activated an account yet.
   const credit = db.prepare(`INSERT INTO loyalty_events(customer_id,reservation_id,points,created_at)
-    VALUES(?,?,?,?) ON CONFLICT(reservation_id) DO NOTHING`);
+    SELECT id,?,?,? FROM customers WHERE id=? AND contact_archived_at IS NULL
+    AND password_hash IS NOT NULL AND password_salt IS NOT NULL
+    ON CONFLICT(reservation_id) DO NOTHING`);
   const debit = db.prepare(`INSERT INTO loyalty_events(customer_id,reward,points,created_at)
     VALUES(?,?,?,?)`);
   const recent = db.prepare(`SELECT * FROM loyalty_events WHERE customer_id=?
@@ -40,7 +43,7 @@ export function loyaltyStore(db) {
     paid(booking, time) {
       if (!booking.customer_id || booking.guest_phone != null || booking.status !== 'confirmed') return;
       const pts = earnPoints(booking.total);
-      if (pts > 0) credit.run(booking.customer_id, booking.id, pts, time);
+      if (pts > 0) credit.run(booking.id, pts, time, booking.customer_id);
     },
     redeem(customer, body) {
       const reward = rewards.find((r) => r.id === body.reward);

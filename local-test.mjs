@@ -143,6 +143,18 @@ try {
     await pay(canceled.id, 30, 400);
     const guest = await add('2026-11-07', 3, { guest: true });
     await pay(guest.id, 30);
+    const contact = { phone: '00000004', name: 'Contact Test', vehicle_plate: '444 TU 4444' };
+    const unverified = await add('2026-11-09', 3, contact);
+    await pay(unverified.id, 30);
+    const beforeActivation = await admin('admin/customer?phone=' + contact.phone + '&history=1');
+    assert.equal(beforeActivation.activated, false);
+    assert.equal(beforeActivation.loyalty.balance, 0);
+    const verified = client();
+    await signIn(verified, { ...demo, ...contact });
+    assert.equal((await verified('client/loyalty')).balance, 0);
+    const afterActivation = await add('2026-11-10', 3, contact);
+    await pay(afterActivation.id, 30);
+    assert.equal((await verified('client/loyalty')).balance, 21);
     const rows = await user('history');
     assert.equal(rows.find((r) => r.id === canceled.id).loyalty_points, 0);
     assert.equal(rows.find((r) => r.id === discounted.id).loyalty_points, 18);

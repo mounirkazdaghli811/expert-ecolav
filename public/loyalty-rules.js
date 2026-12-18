@@ -16,12 +16,13 @@ export const tiers = [
     'Or',
     'Oro',
     '250 +',
-    '−15 %, aspiration offerte et priorité de réservation.',
-    '−15%, aspirazione gratuita e priorità di prenotazione.',
+    '−15 % et priorité de réservation.',
+    '−15% e priorità di prenotazione.',
   ],
 ];
 export const rewards = [
-  { id: 'express', cost: 100, fr: 'Lavage Express offert', it: 'Lavaggio Express gratuito' },
+  // Keep the stored reward ID so existing vouchers remain valid.
+  { id: 'express', cost: 100, fr: 'Lavage extérieur offert', it: 'Lavaggio esterno gratuito' },
   { id: 'vacuum', cost: 40, fr: 'Aspiration offerte', it: 'Aspirazione gratuita' },
   { id: 'scent', cost: 25, fr: 'Parfum voiture offert', it: 'Profumo auto gratuito' },
   { id: 'premium', cost: 60, fr: '−20 % sur Premium', it: '−20% sul Premium' },
