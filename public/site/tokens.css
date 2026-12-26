@@ -1,0 +1,23 @@
+@font-face{font-family:Sora;src:url(assets/sora.woff2) format("woff2");font-weight:100 800;font-display:swap}
+@font-face{font-family:Manrope;src:url(assets/manrope.woff2) format("woff2");font-weight:200 800;font-display:swap}
+:root {
+  --base:#050709; --surface:#0b1622; --white:#f5f7fa; --silver:#c5cdd5;
+  --green:#b9f735; --bright:#ceff70; --pressed:#a5df29;
+  --page:var(--white); --panel:white; --ink:var(--surface); --muted:#465563;
+  --line:#c5cdd5; --focus:#22587f; --success:#285516; --error:#9d3127;
+  --overlay:rgb(4 9 15 / .78); --shadow:0 18px 54px #02071033;
+  --display:Sora,Arial,sans-serif; --body:Manrope,Arial,sans-serif;
+  --small:.875rem; --text:1rem; --lead:clamp(1rem,1.28vw,1.16rem);
+  --section:clamp(1.65rem,3.1vw,2.6rem); --hero:clamp(2.15rem,5vw,4.7rem);
+  --unit:4px; --xs:8px; --sm:12px; --md:16px; --lg:24px; --xl:32px; --xxl:48px;
+  --gutter:clamp(1rem,5vw,5rem); --max:1280px; --radius:8px; --control:52px;
+  --fast:150ms; --normal:230ms; --slow:440ms; --out:cubic-bezier(.22,1,.36,1);
+  color-scheme:light;
+}
+[data-theme=dark] {
+  color-scheme:dark; --page:var(--base); --panel:var(--surface); --ink:var(--white);
+  --muted:var(--silver); --line:#ffffff35; --focus:var(--green);
+  --success:var(--green); --error:#ffb69d; --shadow:0 18px 54px #0008;
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--page:var(--base);--ink:var(--white);--panel:var(--surface);--muted:var(--silver);--focus:var(--green);--line:#ffffff35;--error:#ffb69d;--success:var(--green)}}
+@media(prefers-reduced-motion:reduce){:root{--fast:0ms;--normal:0ms;--slow:0ms}}
