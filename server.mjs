@@ -122,7 +122,7 @@ const json=(res,v,status=200)=>{res.writeHead(status,{'Content-Type':'applicatio
 function requireDate(d){if(!validDate(d))throw Error('Date invalide.');return d;}
 function reserve(b,s,id=0){return transaction(()=>{const admin=s.role==='admin';const old=id?get('SELECT * FROM reservations WHERE id=? AND status=\'confirmed\'',id):null;if(id&&!old)throw Error('Réservation introuvable.');if(old?.paid_at)throw Error('Réservation encaissée : modification tarifaire interdite.');if(old&&(old.wash_started_at||old.wash_finished_at))throw Error('Le lavage a déjà commencé. La réservation ne peut plus être modifiée.');const date=requireDate(b.date),start=integer(b.start,stationOpen(),stationClose()-1);const previous=old?JSON.parse(old.items):[],selected=priced(items(b.services,previous),local.settings(),categoryOf(b.vehicle_model,b.category,local.settings())).map(x=>previous.find(p=>p.id===x.id)||x),duration=selected.reduce((a,x)=>a+x.duration,0),total=selected.reduce((a,x)=>a+x.price,0);if((b.expectedDuration!==undefined&&b.expectedDuration!==duration)||(b.expectedTotal!==undefined&&b.expectedTotal!==total))throw Error('Les prestations ont changé. Vérifiez la durée et le tarif avant de confirmer.');let slot;
 if(!old||b.vehicle_model!==undefined&&b.vehicle_model!==old.vehicle_model||selected.some(x=>!previous.some(p=>p.id===x.id)))
- checkServices(local.settings(),b.vehicle_model??old?.vehicle_model,selected)
+ checkServices(local.settings(),b.vehicle_model??old?.vehicle_model,selected,b.category)
 if(b.blockId!==undefined){
  if(!admin||id)throw Error('Accès administrateur requis.');
  const block=get('SELECT * FROM blocks WHERE id=?',integer(b.blockId,1,1e9));

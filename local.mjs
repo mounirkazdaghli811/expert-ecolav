@@ -60,7 +60,7 @@ export function localApp(deps){
  function quote(b,uid){
    const date=requireDate(b.date),category=categoryOf(b.vehicle_model,b.category,settings()),lines=priced(items(b.ids),settings(),category),duration=lines.reduce((n,x)=>n+x.duration,0),base=lines.reduce((n,x)=>n+x.price,0)
    const cfg=settings(),total=priceFor(base,uid?loyalty.summary(uid).balance:0,date,cfg)
-   try{checkServices(cfg,b.vehicle_model,lines)}catch(e){bad(e.message,409)}
+   try{checkServices(cfg,b.vehicle_model,lines,category)}catch(e){bad(e.message,409)}
    if(duration>cfg.close-cfg.open)bad('Durée incompatible avec les horaires.',409,{reason:'duration'})
    return {date,category,lines,duration,base,total,discount:base-total,revision:digest(JSON.stringify([date,lines,total]))}
  }
@@ -323,15 +323,17 @@ export function localApp(deps){
     set('preview_settings',JSON.stringify({...cfg,extraModels:[...cfg.extraModels||[],{full,category:b.category}]}))
     return {ok:true}
   }
-  if(op==='exclude'){
-    const cfg=settings(),match=lookup(b.model,cfg),exclusions={...cfg.exclusions}
-    if(!match||!Array.isArray(b.ids)||!b.ids.every(id=>Number.isInteger(id)&&get('SELECT id FROM services WHERE active=1 AND id=?',id)))bad('Vérifiez le modèle et les prestations.',400)
+  if(op==='exclude'||op==='excludeCategory'){
+    const cfg=settings(),group=op==='excludeCategory'
+    const field=group?'categoryExclusions':'exclusions',exclusions={...cfg[field]}
+    const key=group?(categories.includes(b.category)?b.category:null):lookup(b.model,cfg)?.full
+    if(!key||!Array.isArray(b.ids)||!b.ids.every(id=>Number.isInteger(id)&&get('SELECT id FROM services WHERE active=1 AND id=?',id)))bad('Vérifiez le modèle et les prestations.',400)
     const active=new Set(all('SELECT id FROM services WHERE active=1').map(s=>s.id))
-    const keep=(exclusions[match.full]||[]).filter(id=>!active.has(id))
+    const keep=(exclusions[key]||[]).filter(id=>!active.has(id))
     const ids=[...new Set([...keep,...b.ids])]
-    if(ids.length)exclusions[match.full]=ids
-    else delete exclusions[match.full]
-    set('preview_settings',JSON.stringify({...cfg,exclusions}))
+    if(ids.length)exclusions[key]=ids
+    else delete exclusions[key]
+    set('preview_settings',JSON.stringify({...cfg,[field]:exclusions}))
     return {ok:true}
   }
   if(op==='rates'){
@@ -380,7 +382,7 @@ export function localApp(deps){
  }
  function after(path,b,s,value){
    if(path==='/api/local'){
-    if(['staff','suspend','exclude','addModel','rates','configure','link','arrive','moderate','program','permission','dropWait','password','cancel','move','review'].includes(b.op))audit(s,b.op,b.id)
+    if(['staff','suspend','excludeCategory','exclude','addModel','rates','configure','link','arrive','moderate','program','permission','dropWait','password','cancel','move','review'].includes(b.op))audit(s,b.op,b.id)
     return
    }
    if(path==='/api/client/loyalty/redeem')event(s.customer_id,'reward',0)

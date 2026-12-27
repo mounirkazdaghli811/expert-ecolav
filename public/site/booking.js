@@ -1,6 +1,6 @@
 import {$,lang,route,L,button as btn,field,submit,box,check,action,copy,wa,draft,notice,modal,close,screen,listen,download,go} from './main.js'
 import {washDescription,esc,clock,shift,icon} from './shared.js'
-import {categories,catalogue,categoryOf,priced,unavailable,lookup} from './vehicles.js'
+import {categories,catalogue,categoryOf,priced,categoryDenied,unavailable,lookup} from './vehicles.js'
 const {t,row,href,labels:l,money,duration,date,name}=L
 const labels=['Véhicule|Vehicle|Veicolo|السيارة','Prestations|Services|Servizi|الخدمات','Horaire|Time|Orario|الموعد','Coordonnées|Details|Contatti|البيانات','Vérification|Review|Riepilogo|المراجعة'].map(row)
 const back=t('Retour','Back','Indietro','رجوع'),next=t('Continuer','Continue','Continua','متابعة'),confirmLabel=t('Confirmer','Confirm','Conferma','تأكيد')
@@ -8,8 +8,9 @@ const plate=t('Immatriculation','License plate','Targa','رقم اللوحة'),m
 const cars=['Citadine|City car|Utilitaria|سيارة صغيرة','Berline|Sedan|Berlina|سيدان','SUV|SUV|SUV|رياضية','4×4|4WD|4×4|دفع رباعي','Utilitaire|Van|Furgone|نفعية','Autre|Other|Altro|أخرى'].map(row)
 const points=t('points potentiels','potential points','punti potenziali','نقطة محتملة')
 let ctx,d,ref,r,move=false,days=[],q,seq=0
-const denied=id=>unavailable(ctx.settings,d.vehicle_model,id)
-const restriction=()=>lookup(d.vehicle_model,ctx.settings)?
+const denied=id=>unavailable(ctx.settings,d.vehicle_model,id,d.category)
+const restriction=id=>categoryDenied(ctx.settings,d.category,id)?
+ t('Indisponible pour cette catégorie','Unavailable for this category','Non disponibile per questa categoria','غير متاح لهذه الفئة'):lookup(d.vehicle_model,ctx.settings)?
  t('Indisponible pour ce modèle','Unavailable for this model','Non disponibile per questo modello','غير متاح لهذا الطراز'):
  t('Sélectionnez un modèle du catalogue','Select a listed model','Seleziona un modello dal catalogo','اختر طرازًا من القائمة')
 const services=()=>priced(ctx.services,ctx.settings,d.category)
@@ -44,10 +45,12 @@ async function step(n){
   screen(title(n)+`<div class="split">${box(labels[0],`${garage}<div class="cars">${cars.map((v,i)=>btn('car',`<img src="/site/assets/car-${categories[i].toLowerCase()}.svg" width="256" height="136" alt="">${v}`,i)).join('')}</div>`)}
   ${box(l[1],`${lines(selected())}<p>${t('Choisissez la catégorie pour voir les tarifs.','Choose a category for prices.','Scegli la categoria per i prezzi.','اختر الفئة لعرض الأسعار.')}</p>${!ctx.customer?`<a href="${href('compte')}">${l[10]}</a>`:''}`)}</div>`)
  }else if(n===1){
+  d.ids=d.ids.filter(id=>!categoryDenied(ctx.settings,d.category,id))
+  save()
   if(lookup(d.vehicle_model,ctx.settings)){
    d.ids=d.ids.filter(id=>!denied(id));save()
   }
-  screen(title(n)+`<div class="split">${box(l[1]+(d.category?` · ${esc(d.category)}`:""),`${picker()}<div>${services().map(s=>`<label class="check wash-row"><input type="checkbox" data-id="${s.id}" ${denied(s.id)?'disabled':''} ${d.ids.includes(s.id)&&!denied(s.id)?'checked':''}><span>${name(s)}<small>${denied(s.id)?restriction():duration(s.duration)}</small></span><b>${money(s.price)}</b><small class="wash-copy">${esc(washDescription(s.id,t))}</small></label>`).join('')}</div>`)}<aside class="panel" id="bill">${estimate()}</aside></div>`)
+  screen(title(n)+`<div class="split">${box(l[1]+(d.category?` · ${esc(d.category)}`:""),`${picker()}<div>${services().map(s=>`<label class="check wash-row"><input type="checkbox" data-id="${s.id}" ${denied(s.id)?'disabled':''} ${d.ids.includes(s.id)&&!denied(s.id)?'checked':''}><span>${name(s)}<small>${denied(s.id)?restriction(s.id):duration(s.duration)}</small></span><b>${money(s.price)}</b><small class="wash-copy">${esc(washDescription(s.id,t))}</small></label>`).join('')}</div>`)}<aside class="panel" id="bill">${estimate()}</aside></div>`)
  }else if(n===2)await calendar(d.date>=ctx.now.date?d.date:ctx.now.date)
  else if(n===3){
   const c=ctx.customer

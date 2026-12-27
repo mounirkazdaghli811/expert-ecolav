@@ -411,13 +411,22 @@ function register(full,model,category){
 export function lookup(model,cfg={}){
  return index.get(norm(model))||cfg.extraModels?.find(x=>norm(x.full)===norm(model))
 }
-export function unavailable(cfg,model,id){
+export function categoryDenied(cfg,category,id){
+ const rules=cfg.categoryExclusions||{}
+ return categories.includes(category)?!!rules[category]?.includes(id):
+  Object.values(rules).some(ids=>ids.includes(id))
+}
+export function unavailable(cfg,model,id,category=''){
  const match=lookup(model,cfg)
+ if(categoryDenied(cfg,match?.category||category,id))return true
  return match?!!cfg.exclusions?.[match.full]?.includes(id):
   Object.values(cfg.exclusions||{}).some(ids=>ids.includes(id))
 }
-export function checkServices(cfg,model,lines){
- const denied=lines.filter(s=>unavailable(cfg,model,s.id))
+export function checkServices(cfg,model,lines,category=''){
+ const actual=categoryOf(model,category,cfg)
+ const blocked=lines.filter(s=>categoryDenied(cfg,actual,s.id))
+ if(actual&&blocked.length)throw Error('Prestations indisponibles pour la catégorie '+actual+' : '+blocked.map(x=>x.name).join(', '))
+ const denied=lines.filter(s=>unavailable(cfg,model,s.id,actual))
  if(denied.length)throw Error(lookup(model,cfg)?
   'Prestations indisponibles pour ce modèle : '+denied.map(x=>x.name).join(', '):
   'Sélectionnez un modèle du catalogue pour cette prestation.')

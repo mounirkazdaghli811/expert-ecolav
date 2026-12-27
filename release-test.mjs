@@ -70,6 +70,19 @@ try{
  assert.equal((await guest.act('quote',{...request,vehicle_model:custom.model,category:'SUV'})).category,'Citadine')
  await owner.act('exclude',{model:custom.model,ids:[1,2]})
  await guest.act('quote',{...request,vehicle_model:'renault CLIO-6'},409)
+ const group={category:'Citadine',ids:[2]}
+ await guest.act('excludeCategory',group,403)
+ await owner.act('excludeCategory',{...group,category:'invalide'},400)
+ await owner.act('excludeCategory',group)
+ await guest.act('quote',{date:next,ids:[2],category:'Citadine'},409)
+ await guest.act('times',{...request,vehicle_model:'Renault Clio 3',category:'SUV'},409)
+ await guest.act('quote',{...request,vehicle_model:'Renault Clio 3',ids:[1]})
+ await guest.act('quote',request)
+ await owner.act('addModel',{model:'Test City',category:'Citadine'})
+ await guest.act('quote',{...request,vehicle_model:'Test City'},409)
+ await owner.act('excludeCategory',{...group,ids:[]})
+ await guest.act('quote',{...request,vehicle_model:'Test City'})
+ await guest.act('quote',{...request,vehicle_model:custom.model},409)
  console.log('Release smoke OK')
 }finally{p.kill();await once(p,'exit')}
 export function session(){

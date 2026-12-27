@@ -1,9 +1,20 @@
 import {$,L,lang,screen,listen,action,api,field,button as btn,submit,box,check,data,modal,close,notice,logout,download} from './main.js'
 import {esc,clock,shift,icon} from './shared.js'
 import {categories,models,categoryOf,unavailable} from './vehicles.js'
-let chosen=''
+let chosen='',chosenCategory=''
 function modelList(){
  return [...models,...(config.extraModels||[]).map(x=>x.full)].sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}))
+}
+function categoryPanel(){
+ const rules=config.categoryExclusions||{}
+ const select='<label>Catégorie<select name="category" required><option value="">Choisir une catégorie</option>'+
+  categories.map(k=>'<option '+(chosenCategory===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label>'
+ const list=Object.entries(rules).map(([k,ids])=>'<div class="stack">'+btn('categoryRule',k,k)+
+  '<small>'+ctx.services.filter(s=>ids.includes(s.id)).map(name).join(' · ')+'</small></div>').join('')
+ return box('Interdire par catégorie',form('excludeCategory',select+
+  '<p>Cochez les prestations et forfaits à interdire pour tous les modèles actuels et futurs de cette catégorie. Décochez pour lever ces restrictions.</p>'+
+  ctx.services.map(s=>check(name(s),'deny-'+s.id,rules[chosenCategory]?.includes(s.id))).join(''))+
+  '<h3>Catégories concernées</h3>'+(list||'<p>Aucune restriction par catégorie.</p>'))
 }
 function vehiclePanel(){
  const rules=config.exclusions||{}
@@ -11,10 +22,10 @@ function vehiclePanel(){
   modelList().map(m=>'<option '+(chosen===m?'selected':'')+'>'+esc(m)+'</option>').join('')+'</select></label>'
  const blocked=Object.entries(rules).map(([m,ids])=>'<div class="stack">'+btn('restriction',esc(m),m)+
   '<small>'+ctx.services.filter(s=>ids.includes(s.id)).map(name).join(' · ')+'</small></div>').join('')
- return '<div class="split">'+box('Prestations interdites',form('exclude',select+
-  '<p>Cochez chaque prestation à bloquer, y compris les forfaits concernés. Décochez tout pour autoriser à nouveau ce véhicule.</p>'+
+ return '<div class="split">'+categoryPanel()+box('Interdire par modèle',form('exclude',select+
+  '<p>Cochez chaque prestation à bloquer, y compris les forfaits concernés. Les restrictions de catégorie restent applicables même si tout est décoché ici.</p>'+
   ctx.services.map(s=>check(name(s),'deny-'+s.id,rules[chosen]?.includes(s.id))).join('')))+
-  '<div class="stack">'+box('Liste noire',blocked||'<p>Aucune restriction.</p>')+
+  '<div class="stack">'+box('Liste noire par modèle',blocked||'<p>Aucune restriction.</p>')+
   box('Ajouter un modèle au catalogue',form('addModel',field('Marque et modèle','model','text','',true,'maxlength="100" placeholder="Ex. Renault Clio 6"')+
   pick('Catégorie','category',categories.map(k=>[k,k]))))+'</div></div>'
 }
@@ -103,6 +114,9 @@ function moving(r,n){
 async function click(op,key){
  const id=+key,r=board?.bookings.find(r=>r.id===id)
  if(op==='logout')return logout()
+ if(op==='categoryRule'){
+   chosenCategory=key;await refresh();$('#excludeCategory select').focus();return
+ }
  if(op==='restriction'){
    chosen=key;await refresh();$('#exclude select').focus();return
  }
@@ -138,13 +152,14 @@ async function handle(id,b){
  }
  const r=board.bookings.find(r=>r.id===+b.id)
  if(id==='wash')await api('admin/wash',b)
- if(id==='exclude'||id==='addModel'){
-   if(id==='exclude'&&!window.confirm('Enregistrer les restrictions pour '+b.model+' ?'))return
+ if(['excludeCategory','exclude','addModel'].includes(id)){
+   if(id!=='addModel'&&!window.confirm('Enregistrer les restrictions pour '+(b.category||b.model)+' ?'))return
    await action(id,{model:b.model,category:b.category,ids:ctx.services.filter(s=>b['deny-'+s.id]).map(s=>s.id)})
    config=(await action('context')).settings
-   chosen=b.model.trim().replace(/\s+/g,' ')
+   if(id==='excludeCategory')chosenCategory=b.category
+   else chosen=b.model.trim().replace(/\s+/g,' ')
    await refresh()
-   notice(id==='exclude'?'Restrictions enregistrées':'Modèle ajouté au catalogue')
+   notice(id!=='addModel'?'Restrictions enregistrées':'Modèle ajouté au catalogue')
    return
  }
  if(id==='walk'){
@@ -183,6 +198,10 @@ export async function init(c){
     for(const opt of service.options)opt.disabled=unavailable(config,e.target.value,+opt.value)
     if(service.selectedOptions[0]?.disabled)service.selectedIndex=-1
     service.required=true
+  }
+  if(e.target.closest('#excludeCategory select')){
+    chosenCategory=e.target.value
+    for(const s of ctx.services)e.target.form.elements['deny-'+s.id].checked=!!config.categoryExclusions?.[chosenCategory]?.includes(s.id)
   }
   if(e.target.closest('#exclude select')){
     chosen=e.target.value
