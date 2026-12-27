@@ -1,6 +1,23 @@
 import {$,L,lang,screen,listen,action,api,field,button as btn,submit,box,check,data,modal,close,notice,logout,download} from './main.js'
 import {esc,clock,shift,icon} from './shared.js'
-import {categories} from './vehicles.js'
+import {categories,models,categoryOf,unavailable} from './vehicles.js'
+let chosen=''
+function modelList(){
+ return [...models,...(config.extraModels||[]).map(x=>x.full)].sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}))
+}
+function vehiclePanel(){
+ const rules=config.exclusions||{}
+ const select='<label>Marque et modèle<select name="model" required><option value="">Choisir un véhicule</option>'+
+  modelList().map(m=>'<option '+(chosen===m?'selected':'')+'>'+esc(m)+'</option>').join('')+'</select></label>'
+ const blocked=Object.entries(rules).map(([m,ids])=>'<div class="stack">'+btn('restriction',esc(m),m)+
+  '<small>'+ctx.services.filter(s=>ids.includes(s.id)).map(name).join(' · ')+'</small></div>').join('')
+ return '<div class="split">'+box('Prestations interdites',form('exclude',select+
+  '<p>Cochez chaque prestation à bloquer, y compris les forfaits concernés. Décochez tout pour autoriser à nouveau ce véhicule.</p>'+
+  ctx.services.map(s=>check(name(s),'deny-'+s.id,rules[chosen]?.includes(s.id))).join('')))+
+  '<div class="stack">'+box('Liste noire',blocked||'<p>Aucune restriction.</p>')+
+  box('Ajouter un modèle au catalogue',form('addModel',field('Marque et modèle','model','text','',true,'maxlength="100" placeholder="Ex. Renault Clio 6"')+
+  pick('Catégorie','category',categories.map(k=>[k,k]))))+'</div></div>'
+}
 function rateForms(){
  return box(t('Tarifs par catégorie · DT','Category prices · DT','Prezzi per categoria · DT','الأسعار حسب الفئة · د.ت'),
  '<p>'+t('Laissez vide pour garder le tarif de base. Les réservations existantes restent inchangées.','Leave blank for the base rate. Existing bookings keep their prices.','Lascia vuoto per il prezzo base. Le prenotazioni esistenti restano invariate.','اترك الحقل فارغًا للسعر الأساسي. تبقى أسعار الحجوزات السابقة كما هي.')+'</p>'+
@@ -17,7 +34,7 @@ let ctx,day,period=1,board,claims=[],config,active='plan',scanCode='',timer
 const can=p=>ctx.perms.includes(p)
 const num=(label,key,value,min=0,max=1440)=>field(label,key,'number',value,true,`min="${min}" max="${max}"`)
 const save=t('Enregistrer','Save','Salva','حفظ'),confirm=t('Confirmer','Confirm','Conferma','تأكيد'),label=t('Planning','Schedule','Agenda','المواعيد'),lane=t('Piste','Lane','Pista','المسار'),arrival=t('Arrivée','Arrival','Arrivo','الوصول'),pay=t('Encaisser','Payment','Incassa','الدفع'),newV=t('Sans rendez-vous','Walk-in','Senza prenotazione','دون موعد')
-const tabs={plan:label,claims:t('Demandes','Requests','Richieste','الطلبات'),reviews:l[6],settings:t('Réglages','Settings','Impostazioni','الإعدادات'),program:'Programme',staff:t('Équipe','Staff','Staff','الفريق'),audit:t('Journal','Activity','Registro','السجل')}
+const tabs={vehicles:t("Véhicules","Vehicles","Veicoli","السيارات"),plan:label,claims:t('Demandes','Requests','Richieste','الطلبات'),reviews:l[6],settings:t('Réglages','Settings','Impostazioni','الإعدادات'),program:'Programme',staff:t('Équipe','Staff','Staff','الفريق'),audit:t('Journal','Activity','Registro','السجل')}
 const form=(id,body,text=save)=>`<form id="${id}" class="stack">${body}${submit(text)}</form>`
 const hidden=id=>`<input type="hidden" name="id" value="${id}">`
 const pick=(label,key,values)=>`<label>${label}<select name="${key}">${values.map(([v,n])=>`<option value="${esc(v)}">${n}</option>`).join('')}</select></label>`
@@ -59,6 +76,7 @@ function contents(){
  if(active==='claims')return claims.map(c=>box(esc(c.first+' '+c.last),`<b>${esc(c.phone)} · ${esc(c.model+' '+c.plate)}</b><div class="actions">${!c.expired?btn('approve',confirm,c.id,true):''}${btn('reject',t('Refuser','Reject','Rifiuta','رفض'),c.id)}</div>`)).join('')||'0'
  if(active==='reviews')return board.feedback.map(f=>box('#'+f.id+' · '+f.rating+'/5',`<p>${esc(f.body)}</p>${f.consent?btn('moderate',f.approved?t('Masquer','Hide','Nascondi','إخفاء'):t('Publier sur le site','Publish on website','Pubblica sul sito','انشر على الموقع'),f.id):t('Privé','Private','Privato','خاص')}`)).join('')||'0'
  if(active==='program')return program()
+ if(active==='vehicles')return vehiclePanel()
  if(active==='settings')return `<div class="split">${box(tabs.settings,form('config',
  field('Ouverture','open','time',clock(config.open))+field('Fermeture','close','time',clock(config.close))+num('Pas des créneaux · min','grid',config.grid,5,60)+num('Rappel avant la visite · min','before',config.before)+num('Promotion · %','promo',config.promo,0,100)+check('Cumuler les offres','combine',config.combine)+num('Plafond du cumul · %','cap',config.cap,0,100)+check('Carte sur place','card',config.methods.includes('Carte'))+check('Virement','transfer',config.methods.includes('Virement'))))}
  ${rateForms()}${box('Associer une réservation à un compte',form('link',num('Réservation','id','',1,1e9)+field('Téléphone vérifié','phone','tel')+check('Identité vérifiée en station','confirm'),confirm))}</div>`
@@ -71,7 +89,7 @@ async function refresh(){
  const count=period===31?new Date(Date.UTC(+day.slice(0,4),days+1,0)).getUTCDate():period
  board=await action('team',{date:period===31?day.slice(0,8)+'01':day,days:count})
  if(active==='claims')claims=await api('admin/claims')
- const allowed=['plan',...['claims','reviews'].filter(can),...(can('owner')?['settings','program','staff','audit']:[])]
+ const allowed=['plan',...['claims','reviews'].filter(can),...(can('owner')?['settings','vehicles','program','staff','audit']:[])]
  screen(`<nav class="tabs">${allowed.map(k=>btn('tab',tabs[k],k,k===active)).join('')}
  ${can('owner')?`<a href="/operations">${t('Outils avancés','Advanced tools','Strumenti avanzati','الأدوات المتقدمة')} ${icon('ArrowUpRight')}</a>`:''}
  ${btn('logout',t('Déconnexion','Sign out','Esci','خروج'))}</nav><div class="stack">${contents()}</div>`)
@@ -85,13 +103,16 @@ function moving(r,n){
 async function click(op,key){
  const id=+key,r=board?.bookings.find(r=>r.id===id)
  if(op==='logout')return logout()
+ if(op==='restriction'){
+   chosen=key;await refresh();$('#exclude select').focus();return
+ }
  if(op==='tab'){active=key;return refresh()}
  if(op==='period'){period=id;return refresh()}
  if(op==='day'){day=key;period=1;return refresh()}
  if(op==='reload')return refresh()
  if(op==='permissions')return permissions(board.people.find(u=>u.id===id))
  if(op==='scan')return modal('QR',form('scan',pick('QR','kind',[['visit',arrival],['member',l[5]]])+field('Code','code'),confirm))
- if(op==='new')return modal(newV,form('walk',pick(lane,'lane',options)+pick('Catégorie','category',categories.map(k=>[k,k]))+pick(l[1],'service',ctx.services.map(s=>[s.id,name(s)]))+field('Immatriculation','plate')+field('Téléphone','phone','tel','',false),confirm))
+ if(op==='new')return modal(newV,form('walk',pick(lane,'lane',options)+pick('Modèle','vehicle_model',[['','Choisir un modèle'],...modelList().map(m=>[m,esc(m)])])+pick(l[1],'service',ctx.services.map(s=>[s.id,name(s)]))+field('Immatriculation','plate')+field('Téléphone','phone','tel','',false),confirm))
  if(op==='move')return moving(r)
  if(op==='receipt')return download('receipt',id)
  if(op==='cash')return modal(pay+' · '+money(r.total),form('cash',hidden(id)+pick(pay,'method',config.methods.map(m=>[m,m]))+field('TND','received','number',r.total/1000,true,'step="0.001"'),confirm))
@@ -117,9 +138,18 @@ async function handle(id,b){
  }
  const r=board.bookings.find(r=>r.id===+b.id)
  if(id==='wash')await api('admin/wash',b)
+ if(id==='exclude'||id==='addModel'){
+   if(id==='exclude'&&!window.confirm('Enregistrer les restrictions pour '+b.model+' ?'))return
+   await action(id,{model:b.model,category:b.category,ids:ctx.services.filter(s=>b['deny-'+s.id]).map(s=>s.id)})
+   config=(await action('context')).settings
+   chosen=b.model.trim().replace(/\s+/g,' ')
+   await refresh()
+   notice(id==='exclude'?'Restrictions enregistrées':'Modèle ajouté au catalogue')
+   return
+ }
  if(id==='walk'){
    const m=await action('context')
-   await api('reservations',{date:m.now.date,start:m.now.minute,lane:+b.lane,guest:true,phone:b.phone,vehicle_plate:b.plate,walkIn:true,category:b.category,notes:b.category,services:[+b.service]})
+   await api('reservations',{date:m.now.date,start:m.now.minute,lane:+b.lane,guest:true,phone:b.phone,vehicle_plate:b.plate,walkIn:true,vehicle_model:b.vehicle_model,category:categoryOf(b.vehicle_model,'',config),notes:categoryOf(b.vehicle_model,'',config),services:[+b.service]})
    day=m.now.date;period=1
  }
  if(id==='cash'){
@@ -148,6 +178,16 @@ export async function init(c){
  await refresh();timer=setInterval(tick,10000)
  document.addEventListener('change',e=>{
   if(e.target.name==='day'&&e.target.value){day=e.target.value;refresh().catch(e=>notice(e.message))}
+  if(e.target.closest('#walk select[name=vehicle_model]')){
+    const service=e.target.form.elements.service
+    for(const opt of service.options)opt.disabled=unavailable(config,e.target.value,+opt.value)
+    if(service.selectedOptions[0]?.disabled)service.selectedIndex=-1
+    service.required=true
+  }
+  if(e.target.closest('#exclude select')){
+    chosen=e.target.value
+    for(const s of ctx.services)e.target.form.elements['deny-'+s.id].checked=!!config.exclusions?.[chosen]?.includes(s.id)
+  }
   if(e.target.name==='role')for(const k of ['claims','checkout','bookings','reviews'])e.target.form.elements[k].checked=e.target.value==='manager'
  })
  document.addEventListener('dragstart',e=>{const job=e.target.closest('[data-job]');if(job)e.dataTransfer.setData('text/plain',job.dataset.job)})

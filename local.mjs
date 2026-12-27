@@ -1,5 +1,5 @@
 import {randomBytes,createHash} from 'node:crypto'
-import {categories,priced,categoryOf} from './public/site/vehicles.js'
+import {categories,priced,categoryOf,lookup,checkServices} from './public/site/vehicles.js'
 import {holdMinutes,priceFor,normal} from './schedule.mjs'
 import {languages} from './public/site/shared.js'
 import QRCode from 'qrcode'
@@ -58,8 +58,9 @@ export function localApp(deps){
   if(plate&&intervals(date,exclude).some(o=>o.plate===normal(plate)&&o.end>start&&o.start<start+duration))bad('Véhicule déjà réservé à cette heure.',409,{reason:'plate'})
  }
  function quote(b,uid){
-   const date=requireDate(b.date),category=categoryOf(b.vehicle_model,b.category),lines=priced(items(b.ids),settings(),category),duration=lines.reduce((n,x)=>n+x.duration,0),base=lines.reduce((n,x)=>n+x.price,0)
+   const date=requireDate(b.date),category=categoryOf(b.vehicle_model,b.category,settings()),lines=priced(items(b.ids),settings(),category),duration=lines.reduce((n,x)=>n+x.duration,0),base=lines.reduce((n,x)=>n+x.price,0)
    const cfg=settings(),total=priceFor(base,uid?loyalty.summary(uid).balance:0,date,cfg)
+   try{checkServices(cfg,b.vehicle_model,lines)}catch(e){bad(e.message,409)}
    if(duration>cfg.close-cfg.open)bad('Durée incompatible avec les horaires.',409,{reason:'duration'})
    return {date,category,lines,duration,base,total,discount:base-total,revision:digest(JSON.stringify([date,lines,total]))}
  }
@@ -152,7 +153,7 @@ export function localApp(deps){
     const ttl=holdMinutes(dist(w.date,w.start),cfg)
     if(!ttl){run("UPDATE waiting SET state='expired' WHERE id=?",w.id);continue}
     let duration
-    try{duration=quote({date:w.date,ids:JSON.parse(w.ids)},w.uid).duration}catch{continue}
+    try{duration=quote({date:w.date,vehicle_model:w.model,ids:JSON.parse(w.ids)},w.uid).duration}catch{continue}
     const slot=slots(w.date,duration).find(x=>x.start===w.start)
     if(!slot)continue
     try{guard(w.plate,w.date,w.start,duration)}catch{continue}
@@ -252,7 +253,8 @@ export function localApp(deps){
     return {ok:true}
    }
    if(op==='wait'){
-    const q=quote(b,uid),cfg=settings(),start=integer(b.start,cfg.open,cfg.close-q.duration),v=safeCustomer(customer(uid)).vehicles.find(v=>v.plate===b.plate)
+    const v=safeCustomer(customer(uid)).vehicles.find(v=>v.plate===b.plate)
+    const q=quote({...b,vehicle_model:v?.model},uid),cfg=settings(),start=integer(b.start,cfg.open,cfg.close-q.duration)
     if(!v||!holdMinutes(dist(q.date,start))||!([510,600,720,840,960].includes(start)||(start-cfg.open)%cfg.grid===0))bad('Créneau invalide.',400)
     if(get("SELECT id FROM waiting WHERE uid=? AND date=? AND start=? AND state IN ('waiting','offered')",uid,q.date,start))bad('Déjà inscrit.',409)
     run("INSERT INTO waiting(uid,date,start,duration,plate,model,ids,state) VALUES(?,?,?,?,?,?,?,'waiting')",uid,q.date,start,q.duration,v.plate,v.model,JSON.stringify(b.ids))
@@ -314,6 +316,24 @@ export function localApp(deps){
     set('preview_settings',JSON.stringify({...settings(),costs,channels,message,whatsapp,short:integer(b.short,1,59),medium:integer(b.medium,1,60),long:integer(b.long,1,1440)}))
     return {ok:true}
   }
+  if(op==='addModel'){
+    const cfg=settings(),full=String(b.model||'').trim().replace(/\s+/g,' ')
+    if(!categories.includes(b.category)||!/^([\p{L}\p{N}][\p{L}\p{N} .+!()’'-]{1,99})$/u.test(full)||!/[a-z0-9]/i.test(full))bad('Indiquez la marque et le modèle.',400)
+    if(lookup(full,cfg))bad('Ce modèle existe déjà.',409)
+    set('preview_settings',JSON.stringify({...cfg,extraModels:[...cfg.extraModels||[],{full,category:b.category}]}))
+    return {ok:true}
+  }
+  if(op==='exclude'){
+    const cfg=settings(),match=lookup(b.model,cfg),exclusions={...cfg.exclusions}
+    if(!match||!Array.isArray(b.ids)||!b.ids.every(id=>Number.isInteger(id)&&get('SELECT id FROM services WHERE active=1 AND id=?',id)))bad('Vérifiez le modèle et les prestations.',400)
+    const active=new Set(all('SELECT id FROM services WHERE active=1').map(s=>s.id))
+    const keep=(exclusions[match.full]||[]).filter(id=>!active.has(id))
+    const ids=[...new Set([...keep,...b.ids])]
+    if(ids.length)exclusions[match.full]=ids
+    else delete exclusions[match.full]
+    set('preview_settings',JSON.stringify({...cfg,exclusions}))
+    return {ok:true}
+  }
   if(op==='rates'){
     const id=integer(b.id,1,1e9),cfg=settings(),rates={...cfg.rates}
     must(!!get('SELECT id FROM services WHERE active=1 AND id=?',id))
@@ -360,7 +380,7 @@ export function localApp(deps){
  }
  function after(path,b,s,value){
    if(path==='/api/local'){
-    if(['staff','suspend','rates','configure','link','arrive','moderate','program','permission','dropWait','password','cancel','move','review'].includes(b.op))audit(s,b.op,b.id)
+    if(['staff','suspend','exclude','addModel','rates','configure','link','arrive','moderate','program','permission','dropWait','password','cancel','move','review'].includes(b.op))audit(s,b.op,b.id)
     return
    }
    if(path==='/api/client/loyalty/redeem')event(s.customer_id,'reward',0)

@@ -51,6 +51,25 @@ try{
  assert.equal(original.total,32500)
  assert.equal(original.items[0].price,32500)
  assert.equal((await guest.act('booking',item)).total,20000)
+ const rule={model:'Nissan Qashqai+2',ids:[2]}
+ await guest.act('exclude',rule,403)
+ await owner.act('exclude',{...rule,ids:[-1]},400)
+ await owner.act('exclude',rule)
+ await guest.act('quote',request,409)
+ await guest.act('times',{...request,vehicle_model:'QASHQAI +2',ids:[1,2]},409)
+ await guest.act('quote',{...request,vehicle_model:''},409)
+ await guest.act('quote',{...request,vehicle_model:'Nissan Qashqai'})
+ await guest.act('quote',{...request,ids:[1]})
+ assert.equal((await guest.act('booking',booked)).total,32500)
+ await owner.act('exclude',{...rule,ids:[]})
+ await guest.act('quote',request)
+ const custom={model:'Renault Clio 6',category:'Citadine'}
+ await guest.act('addModel',custom,403)
+ await owner.act('addModel',custom)
+ await owner.act('addModel',custom,409)
+ assert.equal((await guest.act('quote',{...request,vehicle_model:custom.model,category:'SUV'})).category,'Citadine')
+ await owner.act('exclude',{model:custom.model,ids:[1,2]})
+ await guest.act('quote',{...request,vehicle_model:'renault CLIO-6'},409)
  console.log('Release smoke OK')
 }finally{p.kill();await once(p,'exit')}
 export function session(){

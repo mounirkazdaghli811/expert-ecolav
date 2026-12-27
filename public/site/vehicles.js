@@ -397,12 +397,33 @@ export const catalogue={
 export const categories=Object.keys(catalogue)
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9+]/g,'')
 const index=new Map()
+export const models=[]
 for(const [category,makes] of Object.entries(catalogue))
  for(const [make,models] of Object.entries(makes))
-  for(const model of models)
-   for(const name of [model,make+' '+model])index.set(norm(name),category)
-export function categoryOf(model,fallback=''){
- return index.get(norm(model))||(categories.includes(fallback)?fallback:'')
+  for(const model of models){
+   const full=make+' '+model
+   register(full,model,category)
+  }
+function register(full,model,category){
+ models.push(full)
+ for(const key of [full,model])index.set(norm(key),{full,category})
+}
+export function lookup(model,cfg={}){
+ return index.get(norm(model))||cfg.extraModels?.find(x=>norm(x.full)===norm(model))
+}
+export function unavailable(cfg,model,id){
+ const match=lookup(model,cfg)
+ return match?!!cfg.exclusions?.[match.full]?.includes(id):
+  Object.values(cfg.exclusions||{}).some(ids=>ids.includes(id))
+}
+export function checkServices(cfg,model,lines){
+ const denied=lines.filter(s=>unavailable(cfg,model,s.id))
+ if(denied.length)throw Error(lookup(model,cfg)?
+  'Prestations indisponibles pour ce modèle : '+denied.map(x=>x.name).join(', '):
+  'Sélectionnez un modèle du catalogue pour cette prestation.')
+}
+export function categoryOf(model,fallback='',cfg={}){
+ return lookup(model,cfg)?.category||(categories.includes(fallback)?fallback:'')
 }
 export function priced(lines,settings,category){
  return lines.map(line=>({...line,price:settings.rates?.[line.id]?.[category]??line.price}))
