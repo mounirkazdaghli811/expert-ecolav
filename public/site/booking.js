@@ -41,7 +41,7 @@ async function step(n){
  d.step=n;save()
  if(n===0){
   const garage=(ctx.customer?.vehicles||[]).map((v,k)=>btn('saved',esc(v.model)+' · '+esc(v.plate),k)).join('')
-  screen(title(n)+`<div class="split">${box(labels[0],`${garage}<div class="cars">${cars.map((v,i)=>btn('car',icon('CarFront')+v,i)).join('')}</div>`)}
+  screen(title(n)+`<div class="split">${box(labels[0],`${garage}<div class="cars">${cars.map((v,i)=>btn('car',`<img src="/site/assets/car-${categories[i].toLowerCase()}.svg" width="256" height="136" alt="">${v}`,i)).join('')}</div>`)}
   ${box(l[1],`${lines(selected())}<p>${t('Choisissez la catégorie pour voir les tarifs.','Choose a category for prices.','Scegli la categoria per i prezzi.','اختر الفئة لعرض الأسعار.')}</p>${!ctx.customer?`<a href="${href('compte')}">${l[10]}</a>`:''}`)}</div>`)
  }else if(n===1){
   if(lookup(d.vehicle_model,ctx.settings)){
