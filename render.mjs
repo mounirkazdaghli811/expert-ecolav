@@ -22,7 +22,7 @@ export function render(lang,route,services,settings,reviews,origin){
  const ordered=[...services].sort((a,b)=>(a.id===2?-1:b.id===2?1:a.price-b.price))
  const options=ordered.map(s=>`<option value="${s.id}">${name(s)} · ${money(s.price)}</option>`).join('')
  const address='Rue Taher Ben Fraj, Hammamet'
- const tip=t('Même tarif pour toutes les tailles. Un supplément peut s’appliquer selon l’état du véhicule, après examen à la station.','One rate for all sizes. A surcharge may apply after inspection at the station, depending on vehicle condition.','Tariffa unica per tutte le dimensioni. Dopo la verifica in sede può essere richiesto un supplemento in base alle condizioni del veicolo.','سعر موحّد لكل الأحجام. قد تُضاف تكلفة حسب حالة السيارة بعد معاينتها في المحطة.')
+ const tip=t('Tarifs de base, variables selon la catégorie. Un supplément peut s’appliquer selon l’état du véhicule, après examen à la station.','Base rates vary by category. A surcharge may apply after inspection at the station, depending on vehicle condition.','Tariffe di base variabili per categoria. Dopo la verifica in sede può essere richiesto un supplemento in base alle condizioni del veicolo.','تختلف الأسعار حسب الفئة. قد تُضاف تكلفة حسب حالة السيارة بعد معاينتها في المحطة.')
  const quote=t('Préparer un devis','Estimate the price','Calcola un preventivo','احسب التكلفة')
  const galleryLabels=[t('Coupé argenté dans la vapeur','Silver coupé in steam','Coupé nella nebbia di vapore','سيارة فضية وسط البخار'),t('Nettoyage d’une jante à la vapeur','Steam cleaning a wheel','Pulizia a vapore del cerchio','تنظيف جنط بالبخار'),t('Finition de la carrosserie','Paintwork detail','Dettaglio della carrozzeria','تفاصيل الهيكل')]
  const images=['portrait','vapeur','atelier']

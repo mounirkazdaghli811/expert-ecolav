@@ -1,4 +1,5 @@
 import {randomBytes,createHash} from 'node:crypto'
+import {categories,priced,categoryOf} from './public/site/vehicles.js'
 import {holdMinutes,priceFor,normal} from './schedule.mjs'
 import {languages} from './public/site/shared.js'
 import QRCode from 'qrcode'
@@ -57,10 +58,10 @@ export function localApp(deps){
   if(plate&&intervals(date,exclude).some(o=>o.plate===normal(plate)&&o.end>start&&o.start<start+duration))bad('Véhicule déjà réservé à cette heure.',409,{reason:'plate'})
  }
  function quote(b,uid){
-   const date=requireDate(b.date),lines=items(b.ids),duration=lines.reduce((n,x)=>n+x.duration,0),base=lines.reduce((n,x)=>n+x.price,0)
+   const date=requireDate(b.date),category=categoryOf(b.vehicle_model,b.category),lines=priced(items(b.ids),settings(),category),duration=lines.reduce((n,x)=>n+x.duration,0),base=lines.reduce((n,x)=>n+x.price,0)
    const cfg=settings(),total=priceFor(base,uid?loyalty.summary(uid).balance:0,date,cfg)
    if(duration>cfg.close-cfg.open)bad('Durée incompatible avec les horaires.',409,{reason:'duration'})
-   return {date,lines,duration,base,total,discount:base-total,revision:digest(JSON.stringify([date,lines,total]))}
+   return {date,category,lines,duration,base,total,discount:base-total,revision:digest(JSON.stringify([date,lines,total]))}
  }
  function own(b,uid){
   const r=find(b.id)
@@ -89,7 +90,7 @@ export function localApp(deps){
   const start=integer(b.start,0,1439)
   if(!slots(q.date,q.duration).some(x=>x.start===start))bad('Créneau indisponible.',409,{reason:'slot'})
   if(uid&&b.saved&&!safeCustomer(customer(uid)).vehicles.some(v=>v.plate===b.vehicle_plate&&v.model===b.vehicle_model))bad()
-  const {id}=reserve({services:b.ids,date:b.date,start,vehicle_model:b.vehicle_model,vehicle_plate:b.vehicle_plate,language:b.language,phone:b.phone,notes:b.category},{role:uid?'client':'guest',customer_id:uid})
+  const {id}=reserve({services:b.ids,date:b.date,start,vehicle_model:b.vehicle_model,vehicle_plate:b.vehicle_plate,language:b.language,phone:b.phone,notes:q.category,category:q.category},{role:uid?'client':'guest',customer_id:uid,catalogue:true})
   run('UPDATE reservations SET total=?,discount_amount=?,discount_reason=? WHERE id=?',q.total,q.discount,q.discount?'Fidélité / offre':'',id)
   run('INSERT INTO submissions VALUES(?,?,?)',digest(key),fp,id)
   if(!uid)run('INSERT INTO access VALUES(?,?,?)',id,digest(secret),Date.now()+(Math.max(0,dist(b.date,start))+90*1440)*60000)
@@ -313,8 +314,21 @@ export function localApp(deps){
     set('preview_settings',JSON.stringify({...settings(),costs,channels,message,whatsapp,short:integer(b.short,1,59),medium:integer(b.medium,1,60),long:integer(b.long,1,1440)}))
     return {ok:true}
   }
+  if(op==='rates'){
+    const id=integer(b.id,1,1e9),cfg=settings(),rates={...cfg.rates}
+    must(!!get('SELECT id FROM services WHERE active=1 AND id=?',id))
+    rates[id]={}
+    for(const key of categories){
+     const value=b[key]
+     if(value==='')continue
+     must(typeof value==='string'&&/^\d{1,6}(?:[.,]\d{1,3})?$/.test(value))
+     rates[id][key]=Math.round(Number(value.replace(',','.'))*1000)
+    }
+    set('preview_settings',JSON.stringify({...cfg,rates}))
+    return {ok:true}
+  }
   if(op==='configure'){
-   const open=integer(b.open,510,1109),close=integer(b.close,open+1,1439)
+   const open=integer(b.open,0,1438),close=integer(b.close,open+1,1439)
    const methods=['Espèces',...(b.card?['Carte']:[]),...(b.transfer?['Virement']:[])]
    set('preview_settings',JSON.stringify({...settings(),open,close,methods,grid:integer(b.grid,5,60),promo:integer(b.promo,0,100),cap:integer(b.cap,0,100),combine:b.combine===true,before:integer(b.before,0,1440)}))
    if(b.promo>0)for(const c of all('SELECT id FROM customers'))if(pref(c.id).promos)event(c.id,'promo',0)
@@ -346,7 +360,7 @@ export function localApp(deps){
  }
  function after(path,b,s,value){
    if(path==='/api/local'){
-    if(['staff','suspend','configure','link','arrive','moderate','program','permission','dropWait','password','cancel','move','review'].includes(b.op))audit(s,b.op,b.id)
+    if(['staff','suspend','rates','configure','link','arrive','moderate','program','permission','dropWait','password','cancel','move','review'].includes(b.op))audit(s,b.op,b.id)
     return
    }
    if(path==='/api/client/loyalty/redeem')event(s.customer_id,'reward',0)

@@ -1,5 +1,6 @@
 import {$,lang,route,L,button as btn,field,submit,box,check,action,copy,wa,draft,notice,modal,close,screen,listen,download,go} from './main.js'
 import {esc,clock,shift,icon} from './shared.js'
+import {categories,catalogue,categoryOf,priced} from './vehicles.js'
 const {t,row,href,labels:l,money,duration,date,name}=L
 const labels=['Véhicule|Vehicle|Veicolo|السيارة','Prestations|Services|Servizi|الخدمات','Horaire|Time|Orario|الموعد','Coordonnées|Details|Contatti|البيانات','Vérification|Review|Riepilogo|المراجعة'].map(row)
 const back=t('Retour','Back','Indietro','رجوع'),next=t('Continuer','Continue','Continua','متابعة'),confirmLabel=t('Confirmer','Confirm','Conferma','تأكيد')
@@ -7,7 +8,17 @@ const plate=t('Immatriculation','License plate','Targa','رقم اللوحة'),m
 const cars=['Citadine|City car|Utilitaria|سيارة صغيرة','Berline|Sedan|Berlina|سيدان','SUV|SUV|SUV|رياضية','4×4|4WD|4×4|دفع رباعي','Utilitaire|Van|Furgone|نفعية','Autre|Other|Altro|أخرى'].map(row)
 const points=t('points potentiels','potential points','punti potenziali','نقطة محتملة')
 let ctx,d,ref,r,move=false,days=[],q,seq=0
-const selected=()=>ctx.services.filter(s=>d.ids.includes(s.id))
+const services=()=>priced(ctx.services,ctx.settings,d.category)
+function picker(){
+ if(!catalogue[d.category]||d.saved)return esc(d.vehicle_model||'')
+ const options=Object.entries(catalogue[d.category]).map(([make,models])=>
+  '<optgroup label="'+esc(make)+'">'+models.map(m=>{
+   const value=make+' '+m
+   return '<option '+(value===d.vehicle_model?'selected':'')+'>'+esc(value)+'</option>'
+  }).join('')+'</optgroup>').join('')
+ return '<label>'+model+'<select name="catalogue"><option value="">'+t('Choisir ou saisir plus tard','Select or enter later','Scegli o inserisci dopo','اختر أو أدخل لاحقًا')+'</option>'+options+'</select></label>'
+}
+const selected=()=>services().filter(s=>d.ids.includes(s.id))
 const save=()=>draft(d)
 const lines=items=>items.map(i=>`<div class="row"><span>${name(i)}<small>${duration(i.duration)}</small></span><b>${money(i.price)}</b></div>`).join('')
 const adjust=(discount,surcharge=0)=>`${discount?'<p>'+t('Remise','Discount','Sconto','تخفيض')+' − '+money(discount)+'</p>':''}${surcharge?'<p>+ '+money(surcharge)+'</p>':''}`
@@ -25,10 +36,10 @@ async function step(n){
  d.step=n;save()
  if(n===0){
   const garage=(ctx.customer?.vehicles||[]).map((v,k)=>btn('saved',esc(v.model)+' · '+esc(v.plate),k)).join('')
-  screen(title(n)+`<div class="split">${box(labels[0],`${garage}<div class="cars">${cars.map((v,i)=>btn('car',icon('CarFront')+v,i)).join('')}</div>${btn('car',t('Passer cette étape','Skip this step','Salta','تخطّي'))}`)}
-  ${box(l[1],`${lines(selected())}<p>${t('Le tarif reste identique quelle que soit la catégorie.','Same rate for all vehicle categories.','Stesso prezzo per tutte le categorie.','السعر موحّد لكل فئات السيارات.')}</p>${!ctx.customer?`<a href="${href('compte')}">${l[10]}</a>`:''}`)}</div>`)
+  screen(title(n)+`<div class="split">${box(labels[0],`${garage}<div class="cars">${cars.map((v,i)=>btn('car',icon('CarFront')+v,i)).join('')}</div>`)}
+  ${box(l[1],`${lines(selected())}<p>${t('Choisissez la catégorie pour voir les tarifs.','Choose a category for prices.','Scegli la categoria per i prezzi.','اختر الفئة لعرض الأسعار.')}</p>${!ctx.customer?`<a href="${href('compte')}">${l[10]}</a>`:''}`)}</div>`)
  }else if(n===1){
-  screen(title(n)+`<div class="split">${box(l[1],`<div>${ctx.services.map(s=>`<label class="check"><input type="checkbox" data-id="${s.id}" ${d.ids.includes(s.id)?'checked':''}><span>${name(s)}<small>${duration(s.duration)}</small></span><b>${money(s.price)}</b></label>`).join('')}</div>`)}<aside class="panel" id="bill">${estimate()}</aside></div>`)
+  screen(title(n)+`<div class="split">${box(l[1]+(d.category?` · ${esc(d.category)}`:""),`${picker()}<div>${services().map(s=>`<label class="check"><input type="checkbox" data-id="${s.id}" ${d.ids.includes(s.id)?'checked':''}><span>${name(s)}<small>${duration(s.duration)}</small></span><b>${money(s.price)}</b></label>`).join('')}</div>`)}<aside class="panel" id="bill">${estimate()}</aside></div>`)
  }else if(n===2)await calendar(d.date>=ctx.now.date?d.date:ctx.now.date)
  else if(n===3){
   const c=ctx.customer
@@ -38,17 +49,17 @@ async function step(n){
   ${field(plate,'vehicle_plate','text',d.vehicle_plate,!!c,'maxlength="60"')}
   ${submit(next)}</form>`)}${box(labels[2],`<p>${at({...d,duration:q.duration})}</p>${lines(selected())}`)}</div>`)
  }else if(n===4){
-  const fresh=await action('quote',{ids:d.ids,date:d.date})
+  const fresh=await action('quote',{ids:d.ids,date:d.date,category:d.category,vehicle_model:d.vehicle_model})
   const changed=d.revision&&d.revision!==fresh.revision
-  q=fresh;d.revision=q.revision;d.key||=crypto.randomUUID();save()
-  screen(title(n)+`<div class="split">${box(labels[4],`${changed?'<p class="error">'+t('Tarif mis à jour','Updated quote','Tariffa aggiornata','تم تحديث السعر')+'</p>':''}<b>${at({...d,duration:q.duration})}</b><p>${esc([d.vehicle_model,d.vehicle_plate,d.phone].filter(Boolean).join(' · '))}</p>${lines(q.lines)}${adjust(q.discount)}`)}
+  q=fresh;d.category=q.category;d.revision=q.revision;d.key||=crypto.randomUUID();save()
+  screen(title(n)+`<div class="split">${box(labels[4],`${changed?'<p class="error">'+t('Tarif mis à jour','Updated quote','Tariffa aggiornata','تم تحديث السعر')+'</p>':''}<b>${at({...d,duration:q.duration})}</b><p>${esc([d.category,d.vehicle_model,d.vehicle_plate,d.phone].filter(Boolean).join(' · '))}</p>${lines(q.lines)}${adjust(q.discount)}`)}
   ${box(money(q.total)+' · '+duration(q.duration),`<p>${t('Paiement sur place. Un supplément est possible après examen du véhicule.','Pay at the station. A surcharge may apply after inspection.','Pagamento in sede. Possibile supplemento dopo la verifica.','الدفع في المحطة. قد تُضاف تكلفة بعد المعاينة.')}</p><small>${Math.round(q.total*.0007)} ${points}</small><b>${ctx.settings.methods.join(' · ')}</b>
    ${btn('confirm',t('Confirmer la réservation','Confirm booking','Conferma prenotazione','تأكيد الحجز'),'',true)}${btn('step',back,3)}`)}</div>`)
  }
 }
 async function calendar(from,first=false){
  const request=++seq
- const result=await action('times',{...(move?ref:{ids:d.ids}),date:from,first})
+ const result=await action('times',{...(move?ref:{ids:d.ids,category:d.category,vehicle_model:d.vehicle_model}),date:from,first})
  if(request!==seq)return
  days=result.days;q=result.quote
  if(first){
@@ -97,7 +108,7 @@ async function click(op,key){
  if(op==='step'){delete d.key;await step(+key)}
  if(['car','saved'].includes(op)){
    const car=op==='saved'?ctx.customer.vehicles[+key]:null
-   d={ids:d.ids,category:car?'':cars[key]||'',saved:!!car,vehicle_model:car?.model||'',vehicle_plate:car?.plate||'',owner:ctx.customer?.id}
+   d={ids:d.ids,category:car?categoryOf(car.model,'Autre'):categories[key],saved:!!car,vehicle_model:car?.model||'',vehicle_plate:car?.plate||'',owner:ctx.customer?.id}
    await step(1)
  }
  if(op==='clear'){d.ids=[];await step(1)}
@@ -170,6 +181,7 @@ export async function init(c){
  ctx=c;d=draft()
  listen(click,form)
  document.addEventListener('change',e=>{
+  if(e.target.name==='catalogue'){d.vehicle_model=e.target.value;save();return}
   if(e.target.name==='day'&&e.target.value)calendar(e.target.value).catch(err=>notice(err.message))
   if(!e.target.dataset.id)return
   d.ids=Array.from(document.querySelectorAll('[data-id]:checked'),x=>+x.dataset.id)
@@ -185,9 +197,10 @@ export async function init(c){
  }
  if(d.owner&&ctx.customer?.id!==d.owner)d={step:0,ids:d.ids}
  if(!d.ids.every(id=>ctx.services.some(s=>s.id===id)))d={step:1,ids:[]}
+ if(d.step>0&&!categories.includes(d.category))d.step=0
  if(d.step>=3){
   try{
-   const fresh=await action('times',{date:d.date,ids:d.ids})
+   const fresh=await action('times',{date:d.date,ids:d.ids,category:d.category,vehicle_model:d.vehicle_model})
    q=fresh.quote
    if(!fresh.days[0].slots.some(x=>x.start===d.start))d.step=2
    if(d.step===4&&ctx.customer&&(!d.vehicle_plate||!d.vehicle_model))d.step=3

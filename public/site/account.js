@@ -91,7 +91,7 @@ async function click(op,key){
  if(op==='pickup')modal('GPS · '+L.demo,form('journey',`<input type="hidden" name="id" value="${key}">${field('Min','minutes','number',15,true,'min="1" max="180"')}${check(text.pickup,'consent')}`))
  if(op==='decline'){await action('answer',{id:+key,accept:false});await refresh()}
  if(op==='accept'){
-  const w=account.offers.find(o=>o.id===+key),q=await action('quote',{ids:JSON.parse(w.ids),date:w.date})
+  const w=account.offers.find(o=>o.id===+key),q=await action('quote',{ids:JSON.parse(w.ids),vehicle_model:w.model,date:w.date})
   pending={revision:q.revision,id:w.id,accept:true,key:crypto.randomUUID(),confirm:true}
   modal(date(w.date)+' · '+clock(w.start),`<p>${q.lines.map(name).join(' + ')} · ${money(q.total)}</p>${btn('book',confirm,'',true)}`)
  }

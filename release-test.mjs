@@ -1,3 +1,8 @@
+import {catalogue,categories,categoryOf} from './public/site/vehicles.js'
+assert.deepEqual(categories.map(k=>Object.values(catalogue[k]).flat().length),[55,42,57,22,30,14])
+for(const [key,brands] of Object.entries(catalogue))
+ for(const [brand,models] of Object.entries(brands))
+  for(const model of models)assert.equal(categoryOf(brand+' '+model),key)
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
@@ -26,6 +31,26 @@ try{
  const job=await guest.act('booking',item)
  assert.equal(job.total,20000)
  assert.equal((await owner.act('team',{date,days:7})).bookings.length,1)
+ const rates={id:2,...Object.fromEntries(categories.map(k=>[k,''])),SUV:'32.500'}
+ await guest.act('rates',rates,403)
+ await owner.act('rates',rates)
+ const hours={...c.settings,open:390,close:1320}
+ await owner.act('configure',hours)
+ const next=cal.days[1].date
+ const request={date:next,ids:[2],vehicle_model:'Nissan Qashqai+2',category:'Citadine'}
+ const result=await guest.act('times',request)
+ assert.equal(result.quote.total,32500)
+ assert.equal(result.days[0].slots[0].start,390)
+ assert(result.days[0].slots.some(s=>s.start>960))
+ assert(result.days[0].slots.every(s=>s.start+result.quote.duration<=1320))
+ const booked=await guest.act('submit',{...await guest.prepare(next,390,'TEST 712'),...request,revision:result.quote.revision})
+ await owner.act('rates',{...rates,SUV:''})
+ assert.equal((await guest.act('quote',request)).total,20000)
+ const original=await guest.act('booking',booked)
+ assert.equal(original.vehicle_model,request.vehicle_model)
+ assert.equal(original.total,32500)
+ assert.equal(original.items[0].price,32500)
+ assert.equal((await guest.act('booking',item)).total,20000)
  console.log('Release smoke OK')
 }finally{p.kill();await once(p,'exit')}
 export function session(){

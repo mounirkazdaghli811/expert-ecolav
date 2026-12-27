@@ -9,7 +9,7 @@ export function priceFor(total,points,date,config){
 export function calendar(now,date,duration,occupied,{open,close,grid}){
  if(date<now.date||duration<1||duration>close-open)return []
  const earliest=date===now.date?Math.max(open,now.minute+15):open
- const primary=[510,600,720,840,960]
+ const primary=[open,510,600,720,840,960]
  const candidates=new Set([...primary,open])
  for(let at=open;at+duration<=close;at+=grid)candidates.add(at)
  if(duration<=30&&occupied.some(o=>o.released))candidates.add(earliest)

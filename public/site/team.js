@@ -1,5 +1,17 @@
 import {$,L,lang,screen,listen,action,api,field,button as btn,submit,box,check,data,modal,close,notice,logout,download} from './main.js'
 import {esc,clock,shift,icon} from './shared.js'
+import {categories} from './vehicles.js'
+function rateForms(){
+ return box(t('Tarifs par catégorie · DT','Category prices · DT','Prezzi per categoria · DT','الأسعار حسب الفئة · د.ت'),
+ '<p>'+t('Laissez vide pour garder le tarif de base. Les réservations existantes restent inchangées.','Leave blank for the base rate. Existing bookings keep their prices.','Lascia vuoto per il prezzo base. Le prenotazioni esistenti restano invariate.','اترك الحقل فارغًا للسعر الأساسي. تبقى أسعار الحجوزات السابقة كما هي.')+'</p>'+
+ ctx.services.map(s=>{
+  const inputs=categories.map(k=>{
+   const rate=config.rates?.[s.id]?.[k]
+   return field(k,k,'number',rate==null?'':rate/1000,false,'min="0" max="999999.999" step="0.001" placeholder="'+s.price/1000+'"')
+  }).join('')
+  return '<details><summary>'+name(s)+' · '+money(s.price)+'</summary>'+form('rates-'+s.id,hidden(s.id)+inputs)+'</details>'
+ }).join(''))
+}
 const {t,href,date,name,duration,money,labels:l}=L
 let ctx,day,period=1,board,claims=[],config,active='plan',scanCode='',timer
 const can=p=>ctx.perms.includes(p)
@@ -49,7 +61,7 @@ function contents(){
  if(active==='program')return program()
  if(active==='settings')return `<div class="split">${box(tabs.settings,form('config',
  field('Ouverture','open','time',clock(config.open))+field('Fermeture','close','time',clock(config.close))+num('Pas des créneaux · min','grid',config.grid,5,60)+num('Rappel avant la visite · min','before',config.before)+num('Promotion · %','promo',config.promo,0,100)+check('Cumuler les offres','combine',config.combine)+num('Plafond du cumul · %','cap',config.cap,0,100)+check('Carte sur place','card',config.methods.includes('Carte'))+check('Virement','transfer',config.methods.includes('Virement'))))}
- ${box('Associer une réservation à un compte',form('link',num('Réservation','id','',1,1e9)+field('Téléphone vérifié','phone','tel')+check('Identité vérifiée en station','confirm'),confirm))}</div>`
+ ${rateForms()}${box('Associer une réservation à un compte',form('link',num('Réservation','id','',1,1e9)+field('Téléphone vérifié','phone','tel')+check('Identité vérifiée en station','confirm'),confirm))}</div>`
  if(active==='staff')return `<div class="split">${box(tabs.staff,form('staff',field('Identifiant','username')+field('Mot de passe','password','password','',true,'minlength="12" autocomplete="new-password"')+pick('Rôle','role',[['employee','Employé'],['manager','Responsable']])+'<p>Planning et arrivée inclus</p>'+check('Validation des comptes','claims')+check('Encaissement','checkout')+check('Réservations','bookings')+check('Avis','reviews')))}
  ${box('Accès',board.people.map(u=>`<b>${esc(u.username)} · ${u.role}</b><small>${esc(JSON.parse(u.perms).join(', '))}</small>${btn('permissions',tabs.settings,u.id)}${btn('suspend',u.enabled?'Suspendre':'Réactiver',u.id)}`).join('')||'0')}</div>`
  return box(tabs.audit,board.audit.map(a=>`<small>${esc(a.created)} · ${esc(a.actor)} · ${esc(a.kind)} #${a.ref}</small>`).join('')||'0')
@@ -79,7 +91,7 @@ async function click(op,key){
  if(op==='reload')return refresh()
  if(op==='permissions')return permissions(board.people.find(u=>u.id===id))
  if(op==='scan')return modal('QR',form('scan',pick('QR','kind',[['visit',arrival],['member',l[5]]])+field('Code','code'),confirm))
- if(op==='new')return modal(newV,form('walk',pick(lane,'lane',options)+pick(l[1],'service',ctx.services.map(s=>[s.id,name(s)]))+field('Immatriculation','plate')+field('Téléphone','phone','tel','',false),confirm))
+ if(op==='new')return modal(newV,form('walk',pick(lane,'lane',options)+pick('Catégorie','category',categories.map(k=>[k,k]))+pick(l[1],'service',ctx.services.map(s=>[s.id,name(s)]))+field('Immatriculation','plate')+field('Téléphone','phone','tel','',false),confirm))
  if(op==='move')return moving(r)
  if(op==='receipt')return download('receipt',id)
  if(op==='cash')return modal(pay+' · '+money(r.total),form('cash',hidden(id)+pick(pay,'method',config.methods.map(m=>[m,m]))+field('TND','received','number',r.total/1000,true,'step="0.001"'),confirm))
@@ -107,7 +119,7 @@ async function handle(id,b){
  if(id==='wash')await api('admin/wash',b)
  if(id==='walk'){
    const m=await action('context')
-   await api('reservations',{date:m.now.date,start:m.now.minute,lane:+b.lane,guest:true,phone:b.phone,vehicle_plate:b.plate,walkIn:true,services:[+b.service]})
+   await api('reservations',{date:m.now.date,start:m.now.minute,lane:+b.lane,guest:true,phone:b.phone,vehicle_plate:b.plate,walkIn:true,category:b.category,notes:b.category,services:[+b.service]})
    day=m.now.date;period=1
  }
  if(id==='cash'){
@@ -116,8 +128,10 @@ async function handle(id,b){
  }
  if(id==='move')await api('admin/reservation-move',{...b,start:minute(b.time),confirm:true,previousDate:r.date,previousLane:r.lane,previousStart:r.start})
  if(id==='link')await action('link',{...b,confirm:!!b.confirm})
+ if((id.startsWith('rates-')||['staff','config','program','permission'].includes(id))&&!window.confirm(confirm+' ?'))return
+ if(id.startsWith('rates-')){await action('rates',b);config=(await action('context')).settings;notice(t('Tarifs enregistrés','Rates saved','Prezzi salvati','تم الحفظ'))}
  if(id==='config'){await action('configure',{...b,open:minute(b.open),close:minute(b.close),combine:!!b.combine});config=(await action('context')).settings}
- if(['staff','config','program','permission'].includes(id)&&!window.confirm(confirm+' ?'))return
+
  if(id==='program'){await action('program',b);config=(await action('context')).settings}
  if(id==='permission')await action('permission',{id:+b.id,confirm:true,...Object.fromEntries(['claims','reviews','checkout','bookings'].map(k=>[k,!!b[k]]))})
  if(id==='staff')await action('staff',{...b,...Object.fromEntries(['claims','reviews','checkout','bookings'].map(k=>[k,!!b[k]]))})
