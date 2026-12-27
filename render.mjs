@@ -1,4 +1,4 @@
-import {locale,esc,clock,slugs,languages,brand,icon,paths} from './public/site/shared.js'
+import {washDescription,locale,esc,clock,slugs,languages,brand,icon,paths} from './public/site/shared.js'
 export function render(lang,route,services,settings,reviews,origin){
  const {t,row,href,name,duration,money,labels:l,demo}=locale(lang)
  const detail=route.startsWith('prestations/')?services.find(s=>(slugs[s.id]||String(s.id))===route.split('/')[1]):null
@@ -53,20 +53,14 @@ export function render(lang,route,services,settings,reviews,origin){
  ].map(([a,b])=>`<details><summary>${row(a)} ${icon('ChevronDown')}</summary><p>${row(b)}</p></details>`).join('')}</div><p><bdi>${address}</bdi><br>${hours} · <bdi dir="ltr">${period}</bdi><br><bdi dir="ltr">+216 54 459 463</bdi></p><div class="actions"><button data-copy>${icon('MapPin')} ${t('Copier l’adresse','Copy address','Copia indirizzo','انسخ العنوان')}</button><button data-wa>WhatsApp</button></div>`)
  const privacy=section(8,'<p>'+t('Vos coordonnées et les informations du véhicule servent à gérer vos rendez-vous et votre compte. Gardez votre lien privé confidentiel. Pour toute correction, contactez la station.','We use contact and vehicle details to manage bookings and accounts. Keep your booking link private. Contact the station for corrections.','Usiamo i dati di contatto e del veicolo per gestire gli appuntamenti e il profilo. Non condividere il link privato. Contatta la stazione per le correzioni.','نستخدم بيانات الاتصال والسيارة لإدارة المواعيد والحساب. لا تشارك رابط الحجز الخاص بك. اتصل بالمحطة لتصحيح بياناتك.')+'</p>')
  const title=detail?name(detail):i===1?price:i?l[i]:t('Lavage auto vapeur à Hammamet','Steam car wash in Hammamet','Lavaggio auto a vapore a Hammamet','غسيل السيارات بالبخار في الحمامات')
- const detailBody=detail?`<div class="wrap detail"><h2>${money(detail.price)} · ${duration(detail.duration)}</h2><p>${[
- '', 'Une journée pour le soin de l’habitacle. Prévoyez de déposer votre voiture à l’ouverture.|Allow a full day for cabin care and arrive at opening.|Un giorno per gli interni, con arrivo all’apertura.|خصّص يوماً كاملاً للعناية بالمقصورة وسلّم السيارة عند الفتح.',
- 'Un seul rendez-vous pour la carrosserie et l’habitacle.|Bodywork and cabin in one visit.|Esterni e interni in un solo appuntamento.|الهيكل والمقصورة في موعد واحد.',
- 'Un soin ciblé pour le compartiment moteur.|Focused cleaning of the engine bay.|Pulizia mirata del vano motore.|تنظيف خاص بحجرة المحرك.',
- 'Un nettoyage dédié au revêtement du plafond.|A wash focused on the cabin roof lining.|Pulizia del rivestimento del tetto.|تنظيف بطانة سقف السيارة.',
- 'Un soin des surfaces textiles du plancher.|Care for the textile flooring.|Trattamento delle superfici tessili del pavimento.|عناية بسجاد أرضية السيارة.',
- 'Le lavage de l’habitacle et de la carrosserie avec une finition à la cire.|Cabin and exterior cleaning with a wax finish.|Lavaggio interno ed esterno con finitura a cera.|تنظيف المقصورة والهيكل مع التشميع.'
- ].map(row)[detail.id]||''}</p><p>${tip}</p><div class="actions">${cta(detail)} ${link(1)}</div></div>`:''
+ const description=detail?washDescription(detail.id,t):intro
+ const detailBody=detail?`<div class="wrap detail"><h2>${money(detail.price)} · ${duration(detail.duration)}</h2><p>${esc(description)}</p><p>${tip}</p><div class="actions">${cta(detail)} ${link(1)}</div></div>`:''
  const blocks=[hero+catalogue+steam+gallery+history+loyalty+avis+contact,catalogue,steam,gallery,history,loyalty,avis,contact,privacy]
  const path=origin+href(route)
- const schema={'@context':'https://schema.org','@type':detail?'Service':'AutoWash',name:detail?name(detail):brand,areaServed:'Hammamet',...(detail?{provider:{'@type':'AutoWash',name:brand},offers:{'@type':'Offer',price:detail.price/1000,priceCurrency:'TND'}}:{telephone:'+21654459463',address:{'@type':'PostalAddress',addressLocality:'Hammamet',streetAddress:'Rue Taher Ben Fraj',addressCountry:'TN'}})}
+ const schema={'@context':'https://schema.org','@type':detail?'Service':'AutoWash',name:detail?name(detail):brand,areaServed:'Hammamet',...(detail?{description,provider:{'@type':'AutoWash',name:brand},offers:{'@type':'Offer',price:detail.price/1000,priceCurrency:'TND'}}:{telephone:'+21654459463',address:{'@type':'PostalAddress',addressLocality:'Hammamet',streetAddress:'Rue Taher Ben Fraj',addressCountry:'TN'}})}
  return `<!DOCTYPE html><html lang="${lang}" dir="${lang==='ar'?'rtl':'ltr'}" data-theme="dark" data-view="1" data-route="${esc(route)}"><head>
  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#050709">
- <title>${title} · ${brand}</title><meta name="description" content="${title} · ${esc(intro)}">
+ <title>${title} · ${brand}</title><meta name="description" content="${title} · ${esc(description)}">
  ${i<9?`<link rel="canonical" href="${path}"><meta property="og:title" content="${title} · ${brand}"><meta property="og:image" content="${origin}/site/assets/portrait.webp">${Object.keys(languages).map(k=>`<link rel="alternate" hreflang="${k}" href="${path.replace('/'+lang+'/','/'+k+'/')}">`).join('')}<script type="application/ld+json">${JSON.stringify(schema).replaceAll('<','\\u003c')}</script>`:''}
  <link rel="icon" href="/site/assets/seal.webp"><link rel="manifest" href="/manifest.webmanifest">
  <link rel="preload" as="font" type="font/woff2" href="/site/assets/${lang==='ar'?'arabic':'sora'}.woff2" crossorigin>
