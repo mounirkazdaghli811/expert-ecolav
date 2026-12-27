@@ -47,7 +47,7 @@ async function step(n){
   if(lookup(d.vehicle_model,ctx.settings)){
    d.ids=d.ids.filter(id=>!denied(id));save()
   }
-  screen(title(n)+`<div class="split">${box(l[1]+(d.category?` · ${esc(d.category)}`:""),`${picker()}<div>${services().map(s=>`<label class="check"><input type="checkbox" data-id="${s.id}" ${denied(s.id)?'disabled':''} ${d.ids.includes(s.id)&&!denied(s.id)?'checked':''}><span>${name(s)}<small>${denied(s.id)?restriction():duration(s.duration)}</small></span><b>${money(s.price)}</b></label>${washDescription(s.id,t)?`<details class="wash-info"><summary aria-describedby="wash-${s.id}">${t("Ce qui est inclus","What’s included","Cosa include","ما تشمله الخدمة")} ${icon("ChevronDown")}</summary><p id="wash-${s.id}">${esc(washDescription(s.id,t))}</p></details>`:""}`).join('')}</div>`)}<aside class="panel" id="bill">${estimate()}</aside></div>`)
+  screen(title(n)+`<div class="split">${box(l[1]+(d.category?` · ${esc(d.category)}`:""),`${picker()}<div>${services().map(s=>`<label class="check wash-row"><input type="checkbox" data-id="${s.id}" ${denied(s.id)?'disabled':''} ${d.ids.includes(s.id)&&!denied(s.id)?'checked':''}><span>${name(s)}<small>${denied(s.id)?restriction():duration(s.duration)}</small></span><b>${money(s.price)}</b><small class="wash-copy">${esc(washDescription(s.id,t))}</small></label>`).join('')}</div>`)}<aside class="panel" id="bill">${estimate()}</aside></div>`)
  }else if(n===2)await calendar(d.date>=ctx.now.date?d.date:ctx.now.date)
  else if(n===3){
   const c=ctx.customer

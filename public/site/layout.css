@@ -215,5 +215,3 @@ figcaption{font-size:var(--small);margin:6px 0}
  dialog{max-height:96svh}
  .dialog-head{position:static}
 }
-.wash-info summary{font-size:.875rem;padding-inline:0;min-height:44px}
-.wash-info p{line-height:1.65;max-width:65ch;margin:0 0 1rem}

@@ -145,3 +145,16 @@ footer nav{justify-content:flex-start}
 }
 @media(max-width:375px){.demo .wrap>span:last-child{display:none}.gallery{grid-template-columns:1fr}.gallery img{aspect-ratio:1.7}}
 @media(min-width:768px) and (max-width:1050px){.hero .copy .actions{max-width:55%}}
+
+.catalogue a.wash-row:not(.main),#flow .check.wash-row{
+ display:grid;grid-template-columns:minmax(0,1fr) auto auto;
+ align-items:center;gap:8px 12px;padding-block:20px
+}
+#flow .check.wash-row{grid-template-columns:auto minmax(0,1fr) auto}
+.wash-row b{white-space:nowrap}
+.wash-row .wash-copy{
+ grid-column:1/-1;display:block;margin:0;max-width:72ch;
+ text-align:start;font-size:15px;font-weight:400;line-height:1.6;
+ color:inherit;opacity:.85;text-transform:none;letter-spacing:normal
+}
+.wash-row .wash-copy:empty{display:none}
