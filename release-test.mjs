@@ -12,7 +12,9 @@ const port=48565
 const base='http://127.0.0.1:'+port
 const origin=base
 const pass=crypto.randomUUID()
-const p=spawn(process.execPath,['server.mjs'],{env:{...process.env,ADMIN_PASSWORD:pass,PORT:port,HOST:'127.0.0.1',DATA_DIR:dir,DATABASE_URL:'',PUBLIC_HTTPS:'0',RENDER:'false'},windowsHide:true})
+// Keep the test station open at 10:17 Tunis time, between grid slots.
+const clockScript="const RealDate=Date;globalThis.Date=class extends RealDate{constructor(...a){super(...(a.length?a:[Date.now()]))}static now(){return RealDate.parse('2030-03-04T09:17:00Z')}}"
+const p=spawn(process.execPath,['--import','data:text/javascript,'+encodeURIComponent(clockScript),'server.mjs'],{env:{...process.env,ADMIN_PASSWORD:pass,PORT:port,HOST:'127.0.0.1',DATA_DIR:dir,DATABASE_URL:'',PUBLIC_HTTPS:'0',RENDER:'false'},windowsHide:true})
 p.stderr.pipe(process.stderr)
 try{
  for await(const data of p.stdout)if(String(data).includes('http://'))break
@@ -83,6 +85,18 @@ try{
  await owner.act('excludeCategory',{...group,ids:[]})
  await guest.act('quote',{...request,vehicle_model:'Test City'})
  await guest.act('quote',{...request,vehicle_model:custom.model},409)
+ const walk={date,start:617,lane:2,guest:true,walkIn:true,vehicle_model:'Toyota Hilux',vehicle_plate:'TEST 811',services:[2]}
+ const first=await owner.api('reservations',walk)
+ const available=async()=> (await owner.api('availability?date='+date+'&services=2')).slots.some(x=>x.start===617&&x.lanes.includes(2))
+ await owner.api('admin/wash',{id:first.id,action:'start',minutes:60})
+ assert.equal(await available(),false)
+ await owner.api('admin/wash',{id:first.id,action:'finish'})
+ assert.equal(await available(),true)
+ const freed=await owner.act('team',{date,days:1})
+ assert(freed.freeUntil[2]>617)
+ assert(freed.bookings.find(x=>x.id===first.id).wash_finished_at)
+ await owner.api('reservations',{...walk,vehicle_plate:'TEST 812'})
+ assert.equal(await available(),false)
  console.log('Release smoke OK')
 }finally{p.kill();await once(p,'exit')}
 export function session(){

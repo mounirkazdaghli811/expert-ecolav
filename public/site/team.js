@@ -50,7 +50,7 @@ const form=(id,body,text=save)=>`<form id="${id}" class="stack">${body}${submit(
 const hidden=id=>`<input type="hidden" name="id" value="${id}">`
 const pick=(label,key,values)=>`<label>${label}<select name="${key}">${values.map(([v,n])=>`<option value="${esc(v)}">${n}</option>`).join('')}</select></label>`
 const minute=v=>+v.slice(0,2)*60+ +v.slice(3)
-const line=r=>`<bdi>${clock(r.start)} – ${clock(r.start+r.duration)}</bdi> · #${r.id} · ${esc(r.vehicle||r.guest_phone||r.name||'—')}`
+const line=r=>`<bdi>${r.wash_finished_at?t('Terminé à','Finished at','Terminato alle','انتهى في')+' '+new Intl.DateTimeFormat('fr-FR',{timeZone:'Africa/Tunis',hour:'2-digit',minute:'2-digit'}).format(new Date(r.wash_finished_at)):clock(r.start)+' – '+clock(r.start+r.duration)}</bdi> · #${r.id} · ${esc(r.vehicle||r.guest_phone||r.name||'—')}`
 const options=[1,2].map(n=>[n,lane+' '+n])
 const state=r=>r.status==='cancelled'?t('Annulé','Cancelled','Annullata','ملغى'):r.wash_finished_at?t('Prêt','Ready','Pronto','جاهزة'):r.wash_started_at?t('Lavage','Washing','Lavaggio','الغسيل'):r.arrived?arrival:t('Réservé','Booked','Prenotato','محجوز')
 function booking(r){
@@ -71,9 +71,9 @@ function plan(){
  const blocks=board.blocks.filter(b=>b.lane===n&&!b.released_at)
  const busy=rows.some(r=>r.wash_started_at&&!r.wash_finished_at)
  return `<section class="panel stack" data-lane="${n}"><h2>${lane} ${n}</h2>
- <p>${board.days[0].closed?t('Fermé','Closed','Chiuso','مغلق'):busy?t('Lavage en cours','Washing','In corso','قيد الغسيل'):rows.filter(r=>r.status==='confirmed').length+' · '+l[12]}</p>
+ <p>${board.days[0].closed?t('Fermé','Closed','Chiuso','مغلق'):busy?t('Lavage en cours','Washing','In corso','قيد الغسيل'):board.freeUntil?.[n]?t('Libre jusqu’à','Free until','Libera fino alle','متاح حتى')+' '+clock(board.freeUntil[n]):rows.filter(r=>r.status==='confirmed'&&!r.wash_finished_at).length+' · '+l[12]}</p>
  ${blocks.map(b=>`<b>${clock(b.start)} – ${clock(b.start+b.duration)} · ${esc(b.notes||'Bloc')}</b>`).join('')}
- ${rows.map(booking).join('')}</section>`
+ ${rows.sort((a,b)=>Number(!!a.wash_finished_at)-Number(!!b.wash_finished_at)).map(booking).join('')}</section>`
  }).join('')}</div>`:`<div class="calendar">${board.days.map(x=>btn('day',date(x.date)+' · '+(x.closed?'—':times.filter(r=>r.date===x.date).length),x.date)).join('')}</div>`
  return `<div class="actions">${field(t('Date','Date','Data','اليوم'),'day','date',day)}
  ${[1,7,31].map((n,i)=>btn('period',[t('Jour','Day','Giorno','يوم'),t('Semaine','Week','Settimana','أسبوع'),t('Mois','Month','Mese','شهر')][i],n,(period===n||i===2&&period>7))).join('')}

@@ -281,7 +281,15 @@ export function localApp(deps){
     const bookings=all("SELECT r.*,c.name FROM reservations r LEFT JOIN customers c ON c.id=r.customer_id WHERE date BETWEEN ? AND ? ORDER BY date,start,lane",d,to).map(view)
     const expenses=owner?get('SELECT coalesce(sum(amount),0) total FROM expenses WHERE date BETWEEN ? AND ?',d,to).total:undefined
     const pending=perms.includes('claims')?get('SELECT count(*) n FROM customers WHERE pending_signup IS NOT NULL AND password_hash IS NULL').n:0
-    return {expenses,pending,bookings:bookings.map(r=>perms.includes('checkout')?r:{id:r.id,date:r.date,start:r.start,lane:r.lane,duration:r.duration,items:r.items,vehicle:r.vehicle,status:r.status,arrived:r.arrived,wash_started_at:r.wash_started_at,wash_finished_at:r.wash_finished_at,wash_eta_at:r.wash_eta_at}),blocks:all('SELECT * FROM blocks WHERE date BETWEEN ? AND ?',d,to),waiting:all("SELECT id,uid,date,start,state,until FROM waiting WHERE state IN ('offered','waiting')"),feedback:perms.includes('reviews')?all('SELECT * FROM feedback ORDER BY id DESC'):[],people:owner?all('SELECT id,username,role,enabled,perms FROM staff'):[],audit:owner?all('SELECT * FROM audit ORDER BY id DESC LIMIT 40'):[],days:Array.from({length:b.days},(_,i)=>({date:addDay(d,i),closed:closed(addDay(d,i))}))}
+    const current=now(),cfg=settings(),freeUntil={}
+    if(d===current.date&&d===to&&!closed(d)&&current.minute>=cfg.open&&current.minute<cfg.close){
+     const active=intervals(d).filter(o=>o.end>current.minute)
+     for(const lane of [1,2]){
+      const next=Math.min(cfg.close,...active.filter(o=>o.lane===lane).map(o=>o.start))
+      if(next>current.minute)freeUntil[lane]=next
+     }
+    }
+    return {freeUntil,expenses,pending,bookings:bookings.map(r=>perms.includes('checkout')?r:{id:r.id,date:r.date,start:r.start,lane:r.lane,duration:r.duration,items:r.items,vehicle:r.vehicle,status:r.status,arrived:r.arrived,wash_started_at:r.wash_started_at,wash_finished_at:r.wash_finished_at,wash_eta_at:r.wash_eta_at}),blocks:all('SELECT * FROM blocks WHERE date BETWEEN ? AND ?',d,to),waiting:all("SELECT id,uid,date,start,state,until FROM waiting WHERE state IN ('offered','waiting')"),feedback:perms.includes('reviews')?all('SELECT * FROM feedback ORDER BY id DESC'):[],people:owner?all('SELECT id,username,role,enabled,perms FROM staff'):[],audit:owner?all('SELECT * FROM audit ORDER BY id DESC LIMIT 40'):[],days:Array.from({length:b.days},(_,i)=>({date:addDay(d,i),closed:closed(addDay(d,i))}))}
   }
   if(op==='moderate'){need('reviews');run('UPDATE feedback SET approved=? WHERE id=? AND consent=1',b.approve?1:0,b.id);return {ok:true}}
   if(op==='scan'){

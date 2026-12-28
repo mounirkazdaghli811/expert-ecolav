@@ -103,8 +103,14 @@ function customerSlots(date,duration,exclude,current){return calendar(current,da
 function slots(d,duration,admin=false,exclude=0,services=[]){
  if(!validDate(d)||closed(d))return [];
  const n=now();if(!admin)return d<n.date?[]:customerSlots(d,duration,exclude,n);
- const occupied=all("SELECT start,duration,lane FROM reservations WHERE date=? AND status='confirmed' AND id!=? UNION ALL SELECT start,duration,lane FROM blocks WHERE date=?",d,exclude,d);
- const available=dynamicSlots(occupied,duration,stationOpen(),true);if(exclude&&admin){const old=get("SELECT date,start,lane FROM reservations WHERE id=? AND status='confirmed'",exclude);if(old?.date===d&&old.start>=stationOpen()&&old.start<stationClose()&&old.start+duration<=stationClose()&&!occupied.some(x=>x.lane===old.lane&&old.start<x.start+x.duration&&old.start+duration>x.start)){const at=available.find(x=>x.start===old.start);if(at){if(!at.lanes.includes(old.lane))at.lanes.push(old.lane);at.lanes.sort()}else available.push({start:old.start,lanes:[old.lane]});available.sort((a,b)=>a.start-b.start)}}return available;
+ const occupied=local.intervals(d,exclude).map(({start,end,lane})=>({start,duration:end-start}));
+ const available=dynamicSlots(occupied,duration,stationOpen(),true);
+ if(d===n.date&&n.minute>=stationOpen()&&n.minute+duration<=stationClose()&&!available.some(s=>s.start===n.minute)){
+  const lanes=free(d,n.minute,duration,exclude)
+  if(lanes.length)available.push({start:n.minute,lanes})
+  available.sort((a,b)=>a.start-b.start)
+ }
+ if(exclude&&admin){const old=get("SELECT date,start,lane FROM reservations WHERE id=? AND status='confirmed'",exclude);if(old?.date===d&&old.start>=stationOpen()&&old.start<stationClose()&&old.start+duration<=stationClose()&&!occupied.some(x=>x.lane===old.lane&&old.start<x.start+x.duration&&old.start+duration>x.start)){const at=available.find(x=>x.start===old.start);if(at){if(!at.lanes.includes(old.lane))at.lanes.push(old.lane);at.lanes.sort()}else available.push({start:old.start,lanes:[old.lane]});available.sort((a,b)=>a.start-b.start)}}return available;
 }
 function availabilityCalendar(from,duration,admin=false,exclude=0,services=[]){
 return Array.from({length:7},(_,i)=>{const date=addDay(from,i),isClosed=closed(date),available=slots(date,duration,admin,exclude,services);return {date,closed:isClosed,slots:available,lanes:[1,2].map(lane=>({lane,count:available.filter(slot=>slot.lanes.includes(lane)).length}))};});
