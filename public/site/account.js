@@ -7,16 +7,17 @@ const phone=t('Téléphone tunisien','Tunisian phone','Telefono tunisino','رق�
 const tabs={home:t('Aperçu','Overview','Riepilogo','نظرة عامة'),history:t('Réservations','Bookings','Prenotazioni','الحجوزات'),garage:t('Garage','Garage','Garage','السيارات'),points:l[5],offers:l[13],inbox:t('Messages','Inbox','Messaggi','الرسائل'),profile:t('Profil','Profile','Profilo','الملف الشخصي')}
 const text={points:t('Points crédités','Points added','Punti accreditati','تمت إضافة النقاط'),reward:t('Bon créé','Voucher issued','Buono emesso','تم إصدار قسيمة'),fulfilled:t('Bon utilisé','Voucher used','Buono utilizzato','تم استعمال القسيمة'),booking:l[12],cancel:t('Annulation','Cancelled','Annullata','إلغاء'),move:t('Horaire modifié','Time changed','Orario aggiornato','تغيير الموعد'),arrival:t('Arrivée','Arrival','Arrivo','الوصول'),start:t('Lavage en cours','Washing','Lavaggio in corso','جاري الغسيل'),finish:t('Véhicule prêt','Ready','Veicolo pronto','السيارة جاهزة'),remaining:t('Durée ajustée','Time updated','Durata aggiornata','تعديل الوقت'),paid:t('Paiement enregistré','Paid','Pagato','تم الدفع'),offer:l[13],review:l[6],wash:t('Prochain lavage','Next wash','Prossimo lavaggio','الغسيل القادم'),maintenance:t('Entretien','Maintenance','Manutenzione','الصيانة'),approved:t('Compte validé','Account approved','Account approvato','تم تفعيل الحساب'),upcoming:t('Rendez-vous à venir','Upcoming appointment','Prossimo appuntamento','موعد قريب'),pickup:t('Départ vers la station','Leave for the station','Parti per la stazione','انطلق إلى المحطة'),promo:t('Promotion','Offer','Promozione','عرض')}
 const back=t('Retour','Back','Indietro','رجوع')
-let ctx,me,account,timer
+import {forgot,recovery,watchPhone} from './account-choice.js'
+let ctx,me,account,timer,checkPhone,entered=''
 const form=(id,html,label=save)=>`<form class="stack" id="${id}">${html}${submit(label)}</form>`
 const veh=(v={})=>searchBox(ctx.settings,v.model)+field(plate,'vehicle_plate','text',v.plate)
 const personal=(u={})=>field(t('Prénom','First name','Nome','الاسم'),'first_name','text',u.first_name)+field(t('Nom','Last name','Cognome','اللقب'),'last_name','text',u.last_name)+field(t('Adresse','Address','Indirizzo','العنوان'),'address','text',u.address,false)
-const number=()=>field(phone,'phone','tel',me?.phone||'',true,'autocomplete="username"')
+const number=()=>field(phone,'phone','tel',me?.phone||entered,true,'autocomplete="username"')
 const pass=()=>field(password+' · 10–128','password','password','',true,'autocomplete="new-password" minlength="10" maxlength="128"')
 const resume=()=>draft().ids.length?`<a href="${href('reserver')}" class="main">${t('Reprendre la réservation','Resume booking','Riprendi prenotazione','متابعة الحجز')}</a>`:''
 function auth(register=false,pending=false){
- const body=register?form('register',number()+personal()+veh()+pass(),signup):form('login',number()+field(password,'password','password','',true,'autocomplete="current-password"')+check(t('Rester connecté 7 jours','Remember me for 7 days','Resta connesso 7 giorni','تذكّرني لمدة 7 أيام'),'rememberDevice'),login)
- screen(`<div class="split">${box(register?signup:login,body)}${box(pending?t('Demande envoyée','Request submitted','Richiesta inviata','أُرسل الطلب'):l[10],`<p>${t('Validation en station sous 48 h. En attendant, vous pouvez réserver comme invité. Pour récupérer un compte, contactez la station.','Approval requires a staff check within 48 hours. Book as a guest meanwhile. Contact the station for account recovery.','Approvazione in stazione entro 48 ore. Intanto prenota come ospite. Contatta la stazione per recuperare il conto.','يتم التثبت في المحطة خلال 48 ساعة. يمكنك الحجز كضيف في الأثناء. لاسترجاع حسابك اتصل بالمحطة.')}</p><bdi dir="ltr">+216 54 459 463</bdi>${resume()||'<a href="'+href('reserver')+'">'+l[9]+'</a>'}${btn(register?'signin':'signup',register?login:signup)}`)}</div>`)
+ const body=register?form('register',number()+'<div data-account-choice></div>'+personal()+veh()+pass(),signup):form('login',number()+field(password,'password','password','',true,'autocomplete="current-password"')+check(t('Rester connecté 7 jours','Remember me for 7 days','Resta connesso 7 giorni','تذكّرني لمدة 7 أيام'),'rememberDevice'),login)
+ screen(`<div class="split">${box(register?signup:login,body+(register?'':btn("forgot",forgot)))}${box(pending?t('Demande envoyée','Request submitted','Richiesta inviata','أُرسل الطلب'):l[10],`<p>${t('Validation en station sous 48 h. En attendant, vous pouvez réserver comme invité. Pour récupérer un compte, contactez la station.','Approval requires a staff check within 48 hours. Book as a guest meanwhile. Contact the station for account recovery.','Approvazione in stazione entro 48 ore. Intanto prenota come ospite. Contatta la stazione per recuperare il conto.','يتم التثبت في المحطة خلال 48 ساعة. يمكنك الحجز كضيف في الأثناء. لاسترجاع حسابك اتصل بالمحطة.')}</p><bdi dir="ltr">+216 54 459 463</bdi>${resume()||'<a href="'+href('reserver')+'">'+l[9]+'</a>'}${btn(register?'signin':'signup',register?login:signup)}`)}</div>`)
 }
 function card(r){
  const status=r.status==='cancelled'?text.cancel:r.wash_finished_at?text.finish:r.wash_started_at?text.start:r.arrived?text.arrival:l[12]
@@ -63,6 +64,12 @@ function countdown(){
  document.querySelectorAll('[data-eta]').forEach(el=>{el.textContent=duration(Math.max(0,Math.ceil((Date.parse(el.dataset.eta)-Date.now())/60000)))})
 }
 async function click(op,key){
+ if(['forgot','existing-reset','existing-login'].includes(op)){
+   entered=$('input[name=phone]')?.value||entered
+   if(op==='existing-login')auth()
+   else screen(box(forgot,recovery()+btn('signin',login)))
+   return
+ }
  if(op==='signin'||op==='signup')return auth(op==='signup')
  if(op==='tab')return refresh(key)
  if(op==='logout')return logout()
@@ -99,7 +106,9 @@ async function click(op,key){
  if(op==='book'){const result=await action('answer',pending);go(result.id)}
 }
 async function handle(id,b){
- if(id==='register'){await api('register',{...b,language:lang});auth(false,true);return}
+ if(id==='register'){
+ if(await checkPhone($('#register [name=phone]'))){$('[data-account-choice]').scrollIntoView({block:'center'});return}
+ await api('register',{...b,language:lang});auth(false,true);return}
  if(id==='login'){
    await api('login',{...b,rememberDevice:!!b.rememberDevice,language:lang,language_explicit:true})
    const ref=sessionStorage.getItem('returnVisit');sessionStorage.removeItem('returnVisit')
@@ -118,8 +127,9 @@ async function handle(id,b){
  close();await refresh(id==='reminder'?'inbox':undefined);notice(t('Enregistré','Saved','Salvato','تم الحفظ'))
 }
 export async function init(model){
- ctx=model;initSearch(()=>ctx.settings);for(const reward of rewards)reward.cost=ctx.settings.costs[reward.id]
+ entered=sessionStorage.getItem("account-phone")||"";sessionStorage.removeItem("account-phone");checkPhone=watchPhone();ctx=model;initSearch(()=>ctx.settings);for(const reward of rewards)reward.cost=ctx.settings.costs[reward.id]
  listen(click,handle)
  if(ctx.customer){await refresh();setInterval(countdown,10000)}
+ else if(location.hash==='#reset')screen(box(forgot,recovery()+btn('signin',login)))
  else auth()
 }

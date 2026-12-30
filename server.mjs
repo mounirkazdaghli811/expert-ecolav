@@ -225,7 +225,10 @@ if(p==='health')return {ok:true};
 if(p==='meta')return {now:now(),services:all('SELECT * FROM services WHERE active=1 ORDER BY id'),vapid:conf('vapid_public')};
 if(p==='service-translation'&&m==='POST'){const id=integer(b.id,1,1e9),row=get('SELECT id,name,name_it,active FROM services WHERE id=?',id);if(!row||(!row.active&&session(req)?.role!=='admin'))return {name_it:''};if(row.name_it)return {name:row.name,name_it:row.name_it};if(!canRetryTranslation(id))return {name:row.name,name_it:''};const value=await translateCatalogName(row.name);if(value)run("UPDATE services SET name_it=? WHERE id=? AND name=? AND name_it=''",value,id,row.name);return {name:row.name,name_it:value};}
 if(p==='session'){const s=session(req);return s?{role:s.role,customer:s.role==='client'&&s.customer_id?safeCustomer(get('SELECT * FROM customers WHERE id=?',s.customer_id)):null}:{};}
-if(p==='client-entry'&&m==='POST'){const tel=phone(b.phone);if(limited('entry:'+tel,10,10000)){const e=Error('Trop de tentatives. Réessayez dans 10 secondes maximum.');e.status=429;throw e;}const c=get('SELECT password_hash,password_salt,pending_signup,contact_archived_at FROM customers WHERE phone=?',tel);if(c?.contact_archived_at)throw Error('Contact indisponible. Contactez la station.');return {status:!c?'new':c.password_hash&&c.password_salt?'active':pendingClaim(c)&&Date.now()-pendingClaim(c).at<SIGNUP_TTL?'pending':'activation'};}
+if(p==='client-entry'&&m==='POST'){
+ const ip=(req.headers['x-forwarded-for']||req.socket.remoteAddress||'').split(',').at(-1).trim()
+ if(limited('phone-check:'+ip,12,10000))throw Object.assign(Error('Patientez avant de réessayer.'),{status:429})
+ const tel=phone(b.phone);if(limited('entry:'+tel,10,10000)){const e=Error('Trop de tentatives. Réessayez dans 10 secondes maximum.');e.status=429;throw e;}const c=get('SELECT password_hash,password_salt,pending_signup,contact_archived_at FROM customers WHERE phone=?',tel);if(c?.contact_archived_at)throw Error('Contact indisponible. Contactez la station.');return {status:!c?'new':c.password_hash&&c.password_salt?'active':pendingClaim(c)&&Date.now()-pendingClaim(c).at<SIGNUP_TTL?'pending':'activation'};}
 if(p==='login'&&m==='POST'){if(limited('account:'+phone(b.phone),5,10000)){const e=Error('Trop de tentatives. Réessayez dans 10 secondes maximum.');e.status=429;throw e;}const c=get('SELECT * FROM customers WHERE phone=?',phone(b.phone));if(!c||c.contact_archived_at||!match(b.password,c.password_salt,c.password_hash)){const e=Error('Identifiants incorrects. En cas d’oubli, contactez la station.');e.status=401;throw e;}if(isClientLanguage(b.language)&&(b.language_explicit===true||!isClientLanguage(c.language)))run('UPDATE customers SET language=? WHERE id=?',b.language,c.id);return login(res,'client',c.id,b.sessionFallback,b.rememberDevice);}
 if(p==='register'&&m==='POST')return requestSignup(b,afterCommit);
 if(p==='claim-account'&&m==='POST')return requestSignup(b,afterCommit);
@@ -356,7 +359,7 @@ if(u.pathname==='/api/local'&&limited('portal:'+(req.headers['x-forwarded-for']|
 const afterCommit=[];const execute=async()=>{const current=session(req);const out=await api(req,res,u,b,afterCommit);if(req.method==='POST')local.after(u.pathname,b,current,out);
 if(out&&(!['admin','staff'].includes(current?.role)||u.pathname.startsWith('/api/guest/')))
  return JSON.parse(JSON.stringify(out,(k,v)=>['lane','lanes','primary','freeUntil'].includes(k)?undefined:v))
-return out;};const data=cloud?await cloud.run(execute,req.method!=='GET' && !(u.pathname==='/api/local'&&['context','times','quote','booking'].includes(b.op))):await execute();json(res,data);for(const task of afterCommit)task();return;}const p=u.pathname
+return out;};const data=cloud?await cloud.run(execute,req.method!=='GET' && u.pathname!=='/api/client-entry' && !(u.pathname==='/api/local'&&['context','times','quote','booking'].includes(b.op))):await execute();json(res,data);for(const task of afterCommit)task();return;}const p=u.pathname
 if(p==='/'&&!u.search&&!u.hash&&req.method==='GET')return res.writeHead(302,{Location:'/fr/'}).end()
 if(/^\/(fr|it|en|ar)\//.test(p)){
  const [,lang,...rest]=p.split('/')

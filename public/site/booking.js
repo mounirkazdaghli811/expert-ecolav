@@ -9,6 +9,8 @@ const plate=t('Immatriculation','License plate','Targa','رقم اللوحة'),p
 const cars=['Citadine|City car|Utilitaria|سيارة صغيرة','Berline|Sedan|Berlina|سيدان','SUV|SUV|SUV|رياضية','4×4|4WD|4×4|دفع رباعي','Utilitaire|Van|Furgone|نفعية','Autre|Other|Altro|أخرى'].map(row)
 const points=t('points potentiels','potential points','punti potenziali','نقطة محتملة')
 let ctx,d,ref,r,move=false,days=[],q,seq=0
+import {watchPhone,openAccount} from './account-choice.js'
+let checkPhone
 let filter=''
 async function chooseVehicle(value,car){
  const match=lookup(value,ctx.settings)
@@ -55,7 +57,7 @@ async function step(n){
  else if(n===3){
   const c=ctx.customer
   screen(title(n)+`<div class="split">${box(labels[3],`<form id="details" class="stack">
-  ${c?`<b>${esc(c.name)}</b>`:`<a href="${href('compte')}">${t('Connexion ou inscription','Sign in or register','Accedi o registrati','الدخول أو التسجيل')}</a>${field(t('Nom et prénom','Full name','Nome e cognome','الاسم الكامل'),'name','text',d.name,true,'maxlength="100" autocomplete="name"')}${field(phone,'phone','tel',d.phone,true,'autocomplete="tel" maxlength="24"')}`}
+  ${c?`<b>${esc(c.name)}</b>`:`<a href="${href('compte')}">${t('Connexion ou inscription','Sign in or register','Accedi o registrati','الدخول أو التسجيل')}</a>${field(t('Nom et prénom','Full name','Nome e cognome','الاسم الكامل'),'name','text',d.name,true,'maxlength="100" autocomplete="name"')}${field(phone,'phone','tel',d.phone,true,'autocomplete="tel" maxlength="24"')}<div data-account-choice></div>`}
   ${badge(lookup(d.vehicle_model,ctx.settings))}
   ${field(plate,'vehicle_plate','text',d.vehicle_plate,!!c,'maxlength="60"')}
   ${submit(next)}</form>`)}${box(labels[2],`<p>${at({...d,duration:q.duration})}</p>${lines(selected())}`)}</div>`)
@@ -115,6 +117,7 @@ async function visit(){
  }
 }
 async function click(op,key){
+ if(op==='existing-login'||op==='existing-reset')return openAccount(op,d.phone)
  if(op==='step'){delete d.key;await step(+key)}
  if(['car','saved'].includes(op)){
    const car=op==='saved'?ctx.customer.vehicles[+key]:null
@@ -180,7 +183,8 @@ async function form(id,b){
    if(!ctx.customer&&!/\p{L}/u.test(b.name.trim()))throw Error(t('Nom obligatoire','Name required','Nome obbligatorio','الاسم مطلوب'))
    if(!ctx.customer&&!/^(?:\d{8}|(?:\+|00)[1-9]\d{7,14}|216\d{8})$/.test(b.phone.replace(/[\s().-]/g,'')))throw Error(phone)
    if(b.vehicle_plate!==d.vehicle_plate)d.saved=false
-   Object.assign(d,b);delete d.key
+   Object.assign(d,b);delete d.key;save()
+   if(!ctx.customer&&await checkPhone($('#details [name=phone]'))){$('[data-account-choice]').scrollIntoView({block:'center'});return}
    await step(4)
  }
  if(id==='wait'){
@@ -191,7 +195,12 @@ async function form(id,b){
  if(id==='invoice'){await download('invoice',r.id,ref.secret,b.billing);close();await visit()}
 }
 export async function init(c){
- ctx=c;d=draft();initSearch(()=>ctx.settings)
+ ctx=c;d=draft()
+ checkPhone=watchPhone(form=>{
+   if(form.id==='details'&&!ctx.customer){Object.assign(d,Object.fromEntries(new FormData(form)));delete d.key;save()}
+ })
+ if(ctx.customer){delete d.name;delete d.phone}
+ initSearch(()=>ctx.settings)
  listen(click,form)
  document.addEventListener('change',e=>{
   if(e.target.closest('.car-search')&&e.target.name==='vehicle_model'){chooseVehicle(e.target.value).catch(err=>notice(err.message));return}
