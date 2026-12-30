@@ -58,7 +58,9 @@ export function render(lang,route,services,settings,reviews,origin){
  const detailBody=detail?`<div class="wrap detail"><h2>${money(detail.price)} · ${duration(detail.duration)}</h2><p>${esc(description)}</p><p>${address} · ${hours} · ${period}</p><p>${tip}</p><div class="actions">${cta(detail)} ${link(1)} ${link(7)}</div></div>`:''
  const blocks=[hero+catalogue+steam+gallery+history+loyalty+avis+contact,catalogue,steam,gallery,history,loyalty,avis,contact,privacy]
  return `<!DOCTYPE html><html lang="${lang}" dir="${lang==='ar'?'rtl':'ltr'}" data-theme="dark" data-view="1" data-route="${esc(route)}"><head>
- <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#050709">
+ <meta charset="utf-8">
+ <meta name="google-site-verification" content="I1Nwmu1G3HbH3ki7auEZ2LXiE_LeKnDs0d-dvj9TdVQ" />
+ <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#050709">
  ${metadata({lang,route,detail,title,origin,settings,reviews,intro})}
  <link rel="icon" href="/site/assets/seal.webp"><link rel="manifest" href="/manifest.webmanifest">
  <link rel="preload" as="font" type="font/woff2" href="/site/assets/${lang==='ar'?'arabic':'sora'}.woff2" crossorigin>
