@@ -1,3 +1,4 @@
+import {siteOrigin,publicSite,sitemap} from './seo.mjs'
 import {localApp} from './local.mjs';import {calendar} from './schedule.mjs';import {render} from './render.mjs';import {documentPDF} from './print.mjs';
 import http from 'node:http';
 import {loyaltyStore} from './loyalty.mjs';
@@ -360,12 +361,20 @@ const afterCommit=[];const execute=async()=>{const current=session(req);const ou
 if(out&&(!['admin','staff'].includes(current?.role)||u.pathname.startsWith('/api/guest/')))
  return JSON.parse(JSON.stringify(out,(k,v)=>['lane','lanes','primary','freeUntil'].includes(k)?undefined:v))
 return out;};const data=cloud?await cloud.run(execute,req.method!=='GET' && u.pathname!=='/api/client-entry' && !(u.pathname==='/api/local'&&['context','times','quote','booking'].includes(b.op))):await execute();json(res,data);for(const task of afterCommit)task();return;}const p=u.pathname
-if(p==='/'&&!u.search&&!u.hash&&req.method==='GET')return res.writeHead(302,{Location:'/fr/'}).end()
+if(p==='/robots.txt')return res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'}).end(publicSite?'User-agent: *\nAllow: /\nSitemap: '+siteOrigin+'/sitemap.xml\n':'User-agent: *\nDisallow: /\n')
+if(p==='/sitemap.xml'&&publicSite){
+ const build=()=>sitemap(all('SELECT id FROM services WHERE active=1 ORDER BY id'),local.published())
+ return res.writeHead(200,{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'public, max-age=300'}).end(cloud?await cloud.run(build,false):build())
+}
+if(p==='/'&&(!u.search||[...u.searchParams.keys()].every(k=>/^(utm_|gclid$|fbclid$)/.test(k))))return res.writeHead(301,{Location:'/fr/'+u.search}).end()
+if(p==='/'||p==='/index.html'||p==='/operations')res.setHeader('X-Robots-Tag','noindex, nofollow')
+if(/^\/(fr|it|en|ar)$/.test(p))return res.writeHead(301,{Location:p+'/'+u.search}).end()
 if(/^\/(fr|it|en|ar)\//.test(p)){
  const [,lang,...rest]=p.split('/')
  const route=rest.join('/').replace(/\/$/,'')
- const view=()=>render(lang,route,all('SELECT id,name,name_it,duration,price FROM services WHERE active=1 ORDER BY id'),local.settings(),local.published(),'https://'+(process.env.PUBLIC_HOST||process.env.RENDER_EXTERNAL_HOSTNAME||'expert-ecolav.onrender.com'))
+ const view=()=>render(lang,route,all('SELECT id,name,name_it,duration,price FROM services WHERE active=1 ORDER BY id'),local.settings(),local.published(),siteOrigin)
  const page=cloud?await cloud.run(view,false):view()
+ if(page&&!p.endsWith('/'))return res.writeHead(301,{Location:p+'/'+u.search}).end()
  return res.writeHead(page?200:404,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}).end(page||'Introuvable')
 }
 if(p==='/operations')return res.writeHead(302,{Location:'/?admin=1'}).end()

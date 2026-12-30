@@ -92,7 +92,7 @@ document.addEventListener('click',e=>{
  if('step'in d)show(photo+Number(d.step),false)
  if('photo'in d)show(+d.photo,true)
  if('big'in d)show(photo+Number(d.big),true)
- if('copy'in d)copy('Rue Taher Ben Fraj, Hammamet, Tunisie')
+ if('copy'in d)copy('Rue Tahar Ben Fraj, Hammamet, Tunisie')
  if('openwa'in d)window.open('https://wa.me/21654459463?text='+encodeURIComponent($('#message').value),'_blank','noopener,noreferrer')
  if('copytext'in d)copy($('#message').value)
  if('wa'in d)wa(t('Bonjour, je souhaite un devis pour ','Hello, I would like a quote for ','Buongiorno, vorrei un preventivo per ','مرحباً، أريد معرفة تكلفة ')+($('#quick')?.selectedOptions[0].textContent||$('h1').textContent)).catch(e=>notice(e.message))

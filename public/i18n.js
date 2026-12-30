@@ -357,7 +357,7 @@ const translations={
   "Une expérience de réservation modernisée.": "Un’esperienza di prenotazione moderna.",
   "03 / RENDEZ-VOUS À HAMMAMET": "03 / APPUNTAMENTO A HAMMAMET",
   "Prêt à redécouvrir votre voiture ?": "Pronto a riscoprire la tua auto?",
-  "Rue Taher Ben Fraj, Hammamet · Du lundi au samedi, 08h30–18h30 (sauf fermeture exceptionnelle).": "Rue Taher Ben Fraj, Hammamet · Dal lunedì al sabato, 08:30–18:30 (salvo chiusure eccezionali).",
+  "Rue Tahar Ben Fraj, Hammamet · Du lundi au samedi, 08h30–18h30 (sauf fermeture exceptionnelle).": "Rue Tahar Ben Fraj, Hammamet · Dal lunedì al sabato, 08:30–18:30 (salvo chiusure eccezionali).",
   "Itinéraire ↗": "Indicazioni ↗",
   "Réserver votre lavage ↗": "Prenota il tuo lavaggio ↗",
   "STATION DE LAVAGE · HAMMAMET": "AUTOLAVAGGIO · HAMMAMET",

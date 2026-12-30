@@ -32,6 +32,31 @@ try{
  for await(const data of p.stdout)if(String(data).includes('http://'))break
 
  for(const path of ['/fr/','/it/','/ar/','/en/','/fr/compte/','/fr/administration/','/site/assets/sora.woff2'])assert.equal((await fetch(base+path)).status,200,path)
+ const robots=await (await fetch(base+'/robots.txt')).text()
+ const map=await (await fetch(base+'/sitemap.xml')).text()
+ const urls=[...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>new URL(m[1]))
+ assert.equal(urls.length,4*(7+6))
+ assert.equal(new Set(urls.map(u=>u.href)).size,urls.length)
+ assert(robots.includes('Sitemap: '+urls[0].origin+'/sitemap.xml'))
+ const titles=new Set()
+ for(const u of urls){
+  const response=await fetch(base+u.pathname)
+  assert.equal(response.status,200)
+  const html=await response.text()
+  assert(!html.includes('noindex'))
+  assert(html.includes('rel="canonical" href="'+u.href+'"'))
+  assert.equal(html.match(/rel="alternate" hreflang/g).length,5)
+  const graph=JSON.parse(html.match(/application\/ld\+json">(.+?)<\/script>/)[1])['@graph']
+  assert.equal(graph[0]['@type'],'AutoWash')
+  assert.equal(graph[1].url,u.href)
+  if(u.pathname.split('/').length===5)assert.equal(graph[2]['@type'],'Service')
+  titles.add(html.match(/<title>(.*?)<\/title>/)[1])
+ }
+ assert.equal(titles.size,urls.length)
+ for(const key of ['compte','administration','suivi','attente','reserver','confidentialite']){
+  assert((await (await fetch(base+'/fr/'+key+'/')).text()).includes('noindex'))
+ }
+ assert.equal((await fetch(base+'/fr/prestations/lavage-moteur/invalid/')).status,404)
  const guest=session(),owner=session()
  const c=await guest.act('context')
  const date=c.now.date
