@@ -1,8 +1,20 @@
-import {catalogue,categories,categoryOf} from './public/site/vehicles.js'
-assert.deepEqual(categories.map(k=>Object.values(catalogue[k]).flat().length),[55,42,57,22,30,14])
-for(const [key,brands] of Object.entries(catalogue))
- for(const [brand,models] of Object.entries(brands))
-  for(const model of models)assert.equal(categoryOf(brand+' '+model),key)
+import {categories,categoryOf,vehicleCount,lookup,suggest} from './public/site/vehicles.js'
+import {cars} from './public/site/car-data.js'
+assert(vehicleCount>7000)
+for(const [make,model,i] of cars){
+ const full=make+' '+model
+ assert.equal(lookup(full)?.full,full)
+ assert.equal(categoryOf(full),categories[i])
+}
+assert.equal(lookup('Panda'),undefined)
+assert.deepEqual(suggest('panda').slice(0,2).map(e=>e.make).sort(),['Fiat','Geely'])
+assert(suggest('vw golf').some(x=>x.full==='Volkswagen Golf 7'&&x.category==='Berline'))
+assert(suggest('citro').some(x=>x.make==='Citroën'))
+assert.equal(categoryOf('Hyundai H1 (passagers)'),'Autre')
+assert.equal(categoryOf('Mercedes-Benz Sprinter'),'Utilitaire')
+assert.equal(categoryOf('Dacia Sandero Stepway'),'SUV')
+assert.equal(categoryOf('Tesla Model Y'),'SUV')
+assert.equal(categoryOf('Tesla Model 3'),'Berline')
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
@@ -65,13 +77,13 @@ try{
  assert.equal((await guest.act('booking',booked)).total,32500)
  await owner.act('exclude',{...rule,ids:[]})
  await guest.act('quote',request)
- const custom={model:'Renault Clio 6',category:'Citadine'}
+ const custom={model:'Renault Test Z6',category:'Citadine'}
  await guest.act('addModel',custom,403)
  await owner.act('addModel',custom)
  await owner.act('addModel',custom,409)
  assert.equal((await guest.act('quote',{...request,vehicle_model:custom.model,category:'SUV'})).category,'Citadine')
  await owner.act('exclude',{model:custom.model,ids:[1,2]})
- await guest.act('quote',{...request,vehicle_model:'renault CLIO-6'},409)
+ await guest.act('quote',{...request,vehicle_model:'renault test-z6'},409)
  const group={category:'Citadine',ids:[2]}
  await guest.act('excludeCategory',group,403)
  await owner.act('excludeCategory',{...group,category:'invalide'},400)
@@ -85,6 +97,13 @@ try{
  await owner.act('excludeCategory',{...group,ids:[]})
  await guest.act('quote',{...request,vehicle_model:'Test City'})
  await guest.act('quote',{...request,vehicle_model:custom.model},409)
+ const unknown={...await guest.prepare(next,600,'TEST 717'),vehicle_model:'Unlisted guest car',category:'Citadine'}
+ await guest.act('submit',unknown,400)
+ await guest.api('guest/reservations',{...unknown,services:[2]},400)
+ const change={model:'Test City',category:'SUV'}
+ await guest.act('classify',change,403)
+ await owner.act('classify',change)
+ assert.equal((await guest.act('quote',{...request,category:'Citadine',vehicle_model:change.model})).category,'SUV')
  const walk={date,start:617,lane:2,guest:true,walkIn:true,vehicle_model:'Toyota Hilux',vehicle_plate:'TEST 811',services:[2]}
  const first=await owner.api('reservations',walk)
  const available=async()=> (await owner.api('availability?date='+date+'&services=2')).slots.some(x=>x.start===617&&x.lanes.includes(2))
@@ -109,7 +128,7 @@ export function session(){
   return json
  }
  const act=(op,b={},status)=>api('local',{...b,op},status)
- const prepare=async(date,start,plate,uid=null,ids=[2])=>({uid,date,ids,start,key:crypto.randomUUID(),vehicle_plate:plate,vehicle_model:'Démo',revision:(await act('quote',{date,ids})).revision,confirm:true})
+ const prepare=async(date,start,plate,uid=null,ids=[2])=>({uid,date,ids,start,key:crypto.randomUUID(),vehicle_plate:plate,vehicle_model:'Peugeot 208',revision:(await act('quote',{date,ids,vehicle_model:'Peugeot 208'})).revision,confirm:true})
  return {api,act,prepare}
 }
 

@@ -162,3 +162,17 @@ footer nav{justify-content:flex-start}
 #flow .cars button{flex-direction:column;gap:5px;padding:10px 6px 12px;min-width:0}
 .cars button img{display:block;width:min(100%,180px);height:auto;pointer-events:none}
 #flow .cars{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+.car-search{display:grid;gap:7px;min-width:0}
+.car-search input{width:100%;font-size:16px}
+.car-search [role=listbox]{max-height:min(42vh,340px);overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:9px}
+#flow .car-search [data-car],dialog .car-search [data-car]{display:flex;width:100%;justify-content:space-between;text-align:start;gap:10px;align-items:center;min-height:48px;background:transparent;color:var(--ink);border:0;border-radius:0;border-bottom:1px solid var(--line);padding:10px 12px;font-size:15px}
+.car-search [data-car] small{font-size:13px;color:inherit;opacity:.82;white-space:nowrap}
+.car-search bdi{overflow-wrap:anywhere}
+#flow .car-search [data-car]:is(:hover,[aria-selected=true]),dialog .car-search [data-car]:is(:hover,[aria-selected=true]){background:var(--green);color:var(--base)}
+.car-search [data-more]{width:100%;color:inherit}
+.car-badge{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.car-badge img{width:72px;height:auto}
+.car-badge span{display:grid;gap:3px}
+.car-badge bdi{font-weight:700;overflow-wrap:anywhere}
+.car-search [role=status]:empty,.job[hidden]{display:none}

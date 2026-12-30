@@ -86,6 +86,7 @@ export function localApp(deps){
    return {id:saved.booking,secret:uid?undefined:secret}
   }
   if(!uid&&!b.vehicle_plate&&b.phone&&get("SELECT id FROM reservations WHERE guest_phone=? AND status='confirmed' AND vehicle_plate='' AND date=? AND start=? AND created_at>?",txt(b.phone).replace(/[\s().-]/g,''),requireDate(b.date),integer(b.start,0,1439),new Date(Date.now()-120000).toISOString()))bad('Demande déjà enregistrée.',409)
+  if(!lookup(b.vehicle_model,settings()))bad('Sélectionnez un modèle du catalogue ou contactez la station.',400)
   const q=quote(b,uid)
   if(q.revision!==b.revision)bad('Tarif ou durée modifiés.',409,{reason:'quote',quote:q})
   const start=integer(b.start,0,1439)
@@ -254,6 +255,7 @@ export function localApp(deps){
    }
    if(op==='wait'){
     const v=safeCustomer(customer(uid)).vehicles.find(v=>v.plate===b.plate)
+    if(!lookup(v?.model,settings()))bad('Vérifiez le modèle dans votre garage.',400)
     const q=quote({...b,vehicle_model:v?.model},uid),cfg=settings(),start=integer(b.start,cfg.open,cfg.close-q.duration)
     if(!v||!holdMinutes(dist(q.date,start))||!([510,600,720,840,960].includes(start)||(start-cfg.open)%cfg.grid===0))bad('Créneau invalide.',400)
     if(get("SELECT id FROM waiting WHERE uid=? AND date=? AND start=? AND state IN ('waiting','offered')",uid,q.date,start))bad('Déjà inscrit.',409)
@@ -289,7 +291,7 @@ export function localApp(deps){
       if(next>current.minute)freeUntil[lane]=next
      }
     }
-    return {freeUntil,expenses,pending,bookings:bookings.map(r=>perms.includes('checkout')?r:{id:r.id,date:r.date,start:r.start,lane:r.lane,duration:r.duration,items:r.items,vehicle:r.vehicle,status:r.status,arrived:r.arrived,wash_started_at:r.wash_started_at,wash_finished_at:r.wash_finished_at,wash_eta_at:r.wash_eta_at}),blocks:all('SELECT * FROM blocks WHERE date BETWEEN ? AND ?',d,to),waiting:all("SELECT id,uid,date,start,state,until FROM waiting WHERE state IN ('offered','waiting')"),feedback:perms.includes('reviews')?all('SELECT * FROM feedback ORDER BY id DESC'):[],people:owner?all('SELECT id,username,role,enabled,perms FROM staff'):[],audit:owner?all('SELECT * FROM audit ORDER BY id DESC LIMIT 40'):[],days:Array.from({length:b.days},(_,i)=>({date:addDay(d,i),closed:closed(addDay(d,i))}))}
+    return {freeUntil,expenses,pending,bookings:bookings.map(r=>perms.includes('checkout')?r:{id:r.id,date:r.date,start:r.start,lane:r.lane,duration:r.duration,items:r.items,vehicle:r.vehicle,vehicle_model:r.vehicle_model,status:r.status,arrived:r.arrived,wash_started_at:r.wash_started_at,wash_finished_at:r.wash_finished_at,wash_eta_at:r.wash_eta_at}),blocks:all('SELECT * FROM blocks WHERE date BETWEEN ? AND ?',d,to),waiting:all("SELECT id,uid,date,start,state,until FROM waiting WHERE state IN ('offered','waiting')"),feedback:perms.includes('reviews')?all('SELECT * FROM feedback ORDER BY id DESC'):[],people:owner?all('SELECT id,username,role,enabled,perms FROM staff'):[],audit:owner?all('SELECT * FROM audit ORDER BY id DESC LIMIT 40'):[],days:Array.from({length:b.days},(_,i)=>({date:addDay(d,i),closed:closed(addDay(d,i))}))}
   }
   if(op==='moderate'){need('reviews');run('UPDATE feedback SET approved=? WHERE id=? AND consent=1',b.approve?1:0,b.id);return {ok:true}}
   if(op==='scan'){
@@ -322,6 +324,12 @@ export function localApp(deps){
     const message=Object.fromEntries(Object.keys(languages).map(k=>[k,txt(b[k],180)]))
     const whatsapp=Object.fromEntries(Object.keys(languages).map(k=>[k,txt(b['wa_'+k],180)]))
     set('preview_settings',JSON.stringify({...settings(),costs,channels,message,whatsapp,short:integer(b.short,1,59),medium:integer(b.medium,1,60),long:integer(b.long,1,1440)}))
+    return {ok:true}
+  }
+  if(op==='classify'){
+    const cfg=settings(),car=lookup(b.model,cfg)
+    if(!car||!categories.includes(b.category))bad('Vérifiez la catégorie et le modèle.',400)
+    set('preview_settings',JSON.stringify({...cfg,modelCategories:{...cfg.modelCategories,[car.full]:b.category}}))
     return {ok:true}
   }
   if(op==='addModel'){
@@ -390,7 +398,7 @@ export function localApp(deps){
  }
  function after(path,b,s,value){
    if(path==='/api/local'){
-    if(['staff','suspend','excludeCategory','exclude','addModel','rates','configure','link','arrive','moderate','program','permission','dropWait','password','cancel','move','review'].includes(b.op))audit(s,b.op,b.id)
+    if(['staff','suspend','excludeCategory','exclude','classify','addModel','rates','configure','link','arrive','moderate','program','permission','dropWait','password','cancel','move','review'].includes(b.op))audit(s,b.op,b.id)
     return
    }
    if(path==='/api/client/loyalty/redeem')event(s.customer_id,'reward',0)

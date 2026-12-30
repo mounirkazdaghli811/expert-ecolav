@@ -1,10 +1,8 @@
 import {$,L,lang,screen,listen,action,api,field,button as btn,submit,box,check,data,modal,close,notice,logout,download} from './main.js'
 import {esc,clock,shift,icon} from './shared.js'
-import {categories,models,categoryOf,unavailable} from './vehicles.js'
+import {initSearch,searchBox,badge,categoryLabel} from './car-search.js'
+import {categories,lookup,categoryOf,unavailable} from './vehicles.js'
 let chosen='',chosenCategory=''
-function modelList(){
- return [...models,...(config.extraModels||[]).map(x=>x.full)].sort((a,b)=>a.localeCompare(b,'fr',{numeric:true}))
-}
 function categoryPanel(){
  const rules=config.categoryExclusions||{}
  const select='<label>Catégorie<select name="category" required><option value="">Choisir une catégorie</option>'+
@@ -18,15 +16,15 @@ function categoryPanel(){
 }
 function vehiclePanel(){
  const rules=config.exclusions||{}
- const select='<label>Marque et modèle<select name="model" required><option value="">Choisir un véhicule</option>'+
-  modelList().map(m=>'<option '+(chosen===m?'selected':'')+'>'+esc(m)+'</option>').join('')+'</select></label>'
+ const select=searchBox(config,chosen,'model')
  const blocked=Object.entries(rules).map(([m,ids])=>'<div class="stack">'+btn('restriction',esc(m),m)+
   '<small>'+ctx.services.filter(s=>ids.includes(s.id)).map(name).join(' · ')+'</small></div>').join('')
  return '<div class="split">'+categoryPanel()+box('Interdire par modèle',form('exclude',select+
   '<p>Cochez chaque prestation à bloquer, y compris les forfaits concernés. Les restrictions de catégorie restent applicables même si tout est décoché ici.</p>'+
   ctx.services.map(s=>check(name(s),'deny-'+s.id,rules[chosen]?.includes(s.id))).join('')))+
   '<div class="stack">'+box('Liste noire par modèle',blocked||'<p>Aucune restriction.</p>')+
-  box('Ajouter un modèle au catalogue',form('addModel',field('Marque et modèle','model','text','',true,'maxlength="100" placeholder="Ex. Renault Clio 6"')+
+  box('Corriger la catégorie',form('classify',searchBox(config,chosen,'model')+pick('Nouvelle catégorie','category',[['','Choisir'],...categories.map(k=>[k,k])])+'<p>Pour les prochaines réservations uniquement.</p>'))+
+  box('Ajouter un modèle au catalogue',form('addModel',field('Marque et modèle','model','text','',true,'maxlength="100" placeholder="Marque et modèle complet"')+
   pick('Catégorie','category',categories.map(k=>[k,k]))))+'</div></div>'
 }
 function rateForms(){
@@ -54,8 +52,10 @@ const line=r=>`<bdi>${r.wash_finished_at?t('Terminé à','Finished at','Terminat
 const options=[1,2].map(n=>[n,lane+' '+n])
 const state=r=>r.status==='cancelled'?t('Annulé','Cancelled','Annullata','ملغى'):r.wash_finished_at?t('Prêt','Ready','Pronto','جاهزة'):r.wash_started_at?t('Lavage','Washing','Lavaggio','الغسيل'):r.arrived?arrival:t('Réservé','Booked','Prenotato','محجوز')
 function booking(r){
+ const car=lookup(r.vehicle_model,config)
+ const review=car?.source>1&&!config.modelCategories?.[car.full]
  return `<article class="stack job" draggable="${can('owner')&&!r.wash_started_at&&r.status==='confirmed'}" data-job="${r.id}">
- <b>${line(r)}</b><small>${r.items.map(name).join(' + ')}</small>
+ <b>${line(r)}</b><small>${categoryLabel(car?.category)}${review?' · '+t('Catégorie à vérifier','Check category','Verifica categoria','تحقق من الفئة'):''}</small><small>${r.items.map(name).join(' + ')}</small>
  <div class="actions"><span class="good">${state(r)}</span>${r.wash_started_at&&!r.wash_finished_at?`<span data-eta="${esc(r.wash_eta_at)}"></span>`:''}
  ${r.total!=null?money(r.total):''}${r.paid_at?'✓':''}</div>
  ${r.status!=='confirmed'?'':`<div class="actions">
@@ -80,6 +80,7 @@ function plan(){
  ${btn('scan','QR') }${can('bookings')?btn('new',newV):''}${btn('reload',icon('RotateCcw')+t('Actualiser','Refresh','Aggiorna','تحديث'))}</div>
  ${can('checkout')?`<b>${pay} · ${money(times.filter(r=>r.paid_at).reduce((n,r)=>n+r.total,0))} / ${money(times.reduce((n,r)=>n+r.total,0))}</b>`:''}
  ${can('owner')?'<p>'+t('Dépenses','Expenses','Spese','المصاريف')+' · '+money(board.expenses)+' · '+tabs.claims+' · '+board.pending+'</p>':''}
+ ${period===1?'<div class="actions">'+field(t('Filtrer les véhicules','Filter vehicles','Filtra veicoli','تصفية السيارات'),'filterCar','search','',false,'placeholder="Clio, Toyota, 123 TU…"')+pick(t('Catégorie','Category','Categoria','الفئة'),'filterType',[['',t('Toutes','All','Tutte','الكل')],...categories.map(k=>[k,categoryLabel(k)])])+'</div>':''}
  ${list}${box(l[13],board.waiting.map(w=>`<div>#${w.id} · ${date(w.date)} · ${clock(w.start)} · ${w.state} ${can('bookings')?btn('drop',t('Retirer','Remove','Rimuovi','إزالة'),w.id):''}</div>`).join('')||'0')}`
 }
 function contents(){
@@ -118,7 +119,7 @@ async function click(op,key){
    chosenCategory=key;await refresh();$('#excludeCategory select').focus();return
  }
  if(op==='restriction'){
-   chosen=key;await refresh();$('#exclude select').focus();return
+   chosen=key;await refresh();$('#exclude [role=combobox]').focus();return
  }
  if(op==='tab'){active=key;return refresh()}
  if(op==='period'){period=id;return refresh()}
@@ -126,10 +127,10 @@ async function click(op,key){
  if(op==='reload')return refresh()
  if(op==='permissions')return permissions(board.people.find(u=>u.id===id))
  if(op==='scan')return modal('QR',form('scan',pick('QR','kind',[['visit',arrival],['member',l[5]]])+field('Code','code'),confirm))
- if(op==='new')return modal(newV,form('walk',pick(lane,'lane',options)+pick('Modèle','vehicle_model',[['','Choisir un modèle'],...modelList().map(m=>[m,esc(m)])])+pick(l[1],'service',ctx.services.map(s=>[s.id,name(s)]))+field('Immatriculation','plate')+field('Téléphone','phone','tel','',false),confirm))
+ if(op==='new')return modal(newV,form('walk',pick(lane,'lane',options)+searchBox(config)+pick(l[1],'service',ctx.services.map(s=>[s.id,name(s)]))+field('Immatriculation','plate')+field('Téléphone','phone','tel','',false),confirm))
  if(op==='move')return moving(r)
  if(op==='receipt')return download('receipt',id)
- if(op==='cash')return modal(pay+' · '+money(r.total),form('cash',hidden(id)+pick(pay,'method',config.methods.map(m=>[m,m]))+field('TND','received','number',r.total/1000,true,'step="0.001"'),confirm))
+ if(op==='cash')return modal(pay+' · '+money(r.total),form('cash',hidden(id)+badge(lookup(r.vehicle_model,config))+ '<b>'+esc(r.vehicle||'')+'</b>'+ (r.customer_id?'<label class="check"><input type="checkbox" required>'+t('Véhicule, plaque et tarif vérifiés','Vehicle, plate and rate checked','Veicolo, targa e prezzo verificati','تم التحقق من السيارة واللوحة والسعر')+'</label>':'')+pick(pay,'method',config.methods.map(m=>[m,m]))+field('TND','received','number',r.total/1000,true,'step="0.001"'),confirm))
  if(op==='start'||op==='remaining')return modal(line(r),form('wash',hidden(id)+`<input type="hidden" name="action" value="${op}">`+num('Min','minutes',r.duration,1),confirm))
  if(['finish','arrive','suspend','approve','reject','pickup','moderate','drop'].includes(op)){
    scanCode=''
@@ -152,6 +153,14 @@ async function handle(id,b){
  }
  const r=board.bookings.find(r=>r.id===+b.id)
  if(id==='wash')await api('admin/wash',b)
+ if(id==='classify'){
+   if(!b.category)throw Error('Choisissez la nouvelle catégorie.')
+   if(!window.confirm(b.model+' → '+b.category+' ?'))return
+   await action('classify',b)
+   config=(await action('context')).settings
+   chosen=b.model
+   await refresh();notice('Catégorie enregistrée');return
+ }
  if(['excludeCategory','exclude','addModel'].includes(id)){
    if(id!=='addModel'&&!window.confirm('Enregistrer les restrictions pour '+(b.category||b.model)+' ?'))return
    await action(id,{model:b.model,category:b.category,ids:ctx.services.filter(s=>b['deny-'+s.id]).map(s=>s.id)})
@@ -188,12 +197,21 @@ async function handle(id,b){
  close();await refresh()
 }
 export async function init(c){
- ctx=c;config=c.settings;day=c.now.date;listen(click,handle)
+ ctx=c;config=c.settings;initSearch(()=>config);day=c.now.date;listen(click,handle)
  if(!can('planning'))return screen(box(l[11],form('login',field(t('Identifiant','Username','Utente','المستخدم'),'username','text','owner')+field(t('Mot de passe','Password','Password','كلمة المرور'),'password','password'),t('Connexion','Sign in','Accedi','دخول'))))
  await refresh();timer=setInterval(tick,10000)
+ document.addEventListener('input',e=>{
+  if(!['filterCar','filterType'].includes(e.target.name))return
+  const norm=s=>String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
+  const text=norm($('[name=filterCar]').value),type=$('[name=filterType]').value
+  for(const el of document.querySelectorAll('[data-job]')){
+   const r=board.bookings.find(x=>x.id===+el.dataset.job)
+   el.hidden=!norm(r.vehicle).includes(text)||!!type&&lookup(r.vehicle_model,config)?.category!==type
+  }
+ })
  document.addEventListener('change',e=>{
   if(e.target.name==='day'&&e.target.value){day=e.target.value;refresh().catch(e=>notice(e.message))}
-  if(e.target.closest('#walk select[name=vehicle_model]')){
+  if(e.target.closest('#walk input[name=vehicle_model]')){
     const service=e.target.form.elements.service
     for(const opt of service.options)opt.disabled=unavailable(config,e.target.value,+opt.value)
     if(service.selectedOptions[0]?.disabled)service.selectedIndex=-1
@@ -203,7 +221,7 @@ export async function init(c){
     chosenCategory=e.target.value
     for(const s of ctx.services)e.target.form.elements['deny-'+s.id].checked=!!config.categoryExclusions?.[chosenCategory]?.includes(s.id)
   }
-  if(e.target.closest('#exclude select')){
+  if(e.target.closest('#exclude input[name=model]')){
     chosen=e.target.value
     for(const s of ctx.services)e.target.form.elements['deny-'+s.id].checked=!!config.exclusions?.[chosen]?.includes(s.id)
   }

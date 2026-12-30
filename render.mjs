@@ -74,7 +74,7 @@ export function render(lang,route,services,settings,reviews,origin){
  <template id="menu"><nav class="drawer">${nav}${link(10)}${languagesMenu}</nav></template>
  <main id="main">${i?`<div class="wrap heading"><h1>${title}</h1></div>`:''}${detailBody||blocks[i]||`<div id="flow" class="wrap" aria-busy="true"><progress></progress><noscript>JavaScript</noscript></div>`}</main>
  <footer><div class="wrap"><div><strong>${brand}</strong><br><bdi>${address}</bdi><br><bdi dir="ltr">+216 54 459 463</bdi></div>${i!==9?cta():''}
- <nav>${[1,7,8,11].map(link).join('')}</nav></div></footer>
+ <nav>${[1,7,8,11].map(link).join('')}</nav><small><a href="https://vehiclesdb.com">Vehicle data by VehiclesDB</a> · <a href="/site/vehicle-credits.txt">CC BY 4.0 · Sources</a></small></div></footer>
  ${i<9?`<button class="wa" data-wa aria-label="WhatsApp">${icon('Phone')}</button>`:''}
  <dialog aria-labelledby="title"><div class="dialog-head"><strong>Eco’Lav</strong><button data-close aria-label="${t('Fermer','Close','Chiudi','أغلق')}">${icon('X')}</button></div><div id="content"></div></dialog>
  <div role="status" id="notice"></div></body></html>`

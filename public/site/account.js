@@ -1,5 +1,6 @@
 import {$,lang,L,button as btn,field,submit,box,check,action,api,draft,notice,modal,close,screen,listen,go,logout,copy} from './main.js'
 import {esc,clock,shift,languages} from './shared.js'
+import {initSearch,searchBox} from './car-search.js'
 import {rewards} from '../loyalty-rules.js'
 const {t,row,href,labels:l,money,duration,date,name}=L
 const phone=t('Téléphone tunisien','Tunisian phone','Telefono tunisino','رقم هاتف تونسي'),password=t('Mot de passe','Password','Password','كلمة المرور'),login=t('Connexion','Sign in','Accedi','دخول'),signup=t('Créer un compte','Register','Registrati','إنشاء حساب'),vehicle=t('Modèle','Model','Modello','الطراز'),plate=t('Immatriculation','Plate','Targa','رقم اللوحة'),save=t('Enregistrer','Save','Salva','حفظ'),confirm=t('Confirmer','Confirm','Conferma','تأكيد')
@@ -8,7 +9,7 @@ const text={points:t('Points crédités','Points added','Punti accreditati','ت�
 const back=t('Retour','Back','Indietro','رجوع')
 let ctx,me,account,timer
 const form=(id,html,label=save)=>`<form class="stack" id="${id}">${html}${submit(label)}</form>`
-const veh=(v={})=>field(vehicle,'vehicle_model','text',v.model)+field(plate,'vehicle_plate','text',v.plate)
+const veh=(v={})=>searchBox(ctx.settings,v.model)+field(plate,'vehicle_plate','text',v.plate)
 const personal=(u={})=>field(t('Prénom','First name','Nome','الاسم'),'first_name','text',u.first_name)+field(t('Nom','Last name','Cognome','اللقب'),'last_name','text',u.last_name)+field(t('Adresse','Address','Indirizzo','العنوان'),'address','text',u.address,false)
 const number=()=>field(phone,'phone','tel',me?.phone||'',true,'autocomplete="username"')
 const pass=()=>field(password+' · 10–128','password','password','',true,'autocomplete="new-password" minlength="10" maxlength="128"')
@@ -117,7 +118,7 @@ async function handle(id,b){
  close();await refresh(id==='reminder'?'inbox':undefined);notice(t('Enregistré','Saved','Salvato','تم الحفظ'))
 }
 export async function init(model){
- ctx=model;for(const reward of rewards)reward.cost=ctx.settings.costs[reward.id]
+ ctx=model;initSearch(()=>ctx.settings);for(const reward of rewards)reward.cost=ctx.settings.costs[reward.id]
  listen(click,handle)
  if(ctx.customer){await refresh();setInterval(countdown,10000)}
  else auth()

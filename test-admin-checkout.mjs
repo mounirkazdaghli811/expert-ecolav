@@ -62,7 +62,7 @@ try{
  const updatedProfile=await a('admin/customer?phone=20123457&history=1');assert.equal(updatedProfile.reservations.length,2);
  const active=await a('admin/contacts?account=active&garage=multiple&history=with_reservations&address=with_address');assert.equal(active.filtered,1);assert.equal(active.contacts[0].id,profile.id);assert.equal(active.counts.account.active,1);
  await a('admin/sync-contacts','POST',{contacts:[{name:'Zulu Imported',tel:['20123458']},{name:'Alpha Imported',tel:['20123459']},{name:'Pending Client',tel:['20123460']}]});
- const pendingClient=client();await pendingClient('claim-account','POST',{phone:'20123460',first_name:'Pending',last_name:'Client',password:'pending-pass-123',vehicle_model:'Fiat',vehicle_plate:'333 TU 4444'});
+ const pendingClient=client();await pendingClient('claim-account','POST',{phone:'20123460',first_name:'Pending',last_name:'Client',password:'pending-pass-123',vehicle_model:'Fiat Panda',vehicle_plate:'333 TU 4444'});
  const pending=await a('admin/contacts?account=pending');assert.equal(pending.filtered,1);assert.equal(pending.contacts[0].phone,'20123460');assert.ok(!JSON.stringify(pending).includes('pending_signup'));
  const inactive=await a('admin/contacts?account=inactive&garage=without_vehicle&sort=name&direction=desc');assert.equal(inactive.filtered,2);assert.equal(inactive.contacts[0].name,'Zulu Imported');assert.equal(inactive.contacts[1].name,'Alpha Imported');
  const imported=inactive.contacts[0];await a('admin/contact','DELETE',{id:imported.id,phone:imported.phone,confirm:false},400);

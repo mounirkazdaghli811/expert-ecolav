@@ -1,416 +1,76 @@
-export const catalogue={
-  "Citadine": {
-    "Renault": [
-      "Clio 2",
-      "Clio 3",
-      "Clio 4",
-      "Clio 5",
-      "Symbol",
-      "Twingo",
-      "Kwid"
-    ],
-    "Peugeot": [
-      "107",
-      "108",
-      "206",
-      "207",
-      "208"
-    ],
-    "Volkswagen": [
-      "Polo 5",
-      "Polo 6",
-      "Polo 7",
-      "Polo 8",
-      "Golf 4",
-      "Golf 5",
-      "Golf 6",
-      "Golf 7",
-      "Golf 8",
-      "Up!"
-    ],
-    "Hyundai": [
-      "i10",
-      "Grand i10",
-      "i20"
-    ],
-    "Kia": [
-      "Picanto",
-      "Rio"
-    ],
-    "Fiat": [
-      "Punto",
-      "Grande Punto",
-      "500",
-      "Panda",
-      "Argo"
-    ],
-    "Citroën": [
-      "C1",
-      "C3",
-      "Saxo"
-    ],
-    "Dacia": [
-      "Sandero",
-      "Sandero Stepway"
-    ],
-    "Suzuki": [
-      "Swift",
-      "Celerio",
-      "Baleno",
-      "Dzire"
-    ],
-    "Toyota": [
-      "Yaris",
-      "Aygo"
-    ],
-    "Seat": [
-      "Ibiza",
-      "Leon"
-    ],
-    "Opel": [
-      "Corsa",
-      "Astra"
-    ],
-    "Ford": [
-      "Fiesta",
-      "Ka"
-    ],
-    "Nissan": [
-      "Micra"
-    ],
-    "Chevrolet": [
-      "Spark",
-      "Aveo"
-    ],
-    "Chery": [
-      "QQ",
-      "Tiggo 1X",
-      "Tiggo 2"
-    ]
-  },
-  "Berline": {
-    "Volkswagen": [
-      "Passat",
-      "Passat CC",
-      "Jetta",
-      "Virtus"
-    ],
-    "Peugeot": [
-      "301",
-      "308",
-      "407",
-      "508"
-    ],
-    "Renault": [
-      "Mégane",
-      "Fluence",
-      "Talisman",
-      "Laguna"
-    ],
-    "Mercedes-Benz": [
-      "Classe A Berline",
-      "Classe C",
-      "Classe E",
-      "CLA"
-    ],
-    "BMW": [
-      "Série 1",
-      "Série 3",
-      "Série 5"
-    ],
-    "Audi": [
-      "A3 Berline",
-      "A4",
-      "A6"
-    ],
-    "Skoda": [
-      "Octavia",
-      "Rapid",
-      "Superb"
-    ],
-    "Hyundai": [
-      "Elantra",
-      "Accent",
-      "Sonata"
-    ],
-    "Kia": [
-      "Cerato",
-      "Optima"
-    ],
-    "Toyota": [
-      "Corolla"
-    ],
-    "Citroën": [
-      "C-Elysée",
-      "C4",
-      "C5"
-    ],
-    "Fiat": [
-      "Tipo",
-      "Linea"
-    ],
-    "Honda": [
-      "Civic",
-      "Accord"
-    ],
-    "Ford": [
-      "Focus",
-      "Mondeo"
-    ],
-    "MG": [
-      "MG 5",
-      "MG 6"
-    ]
-  },
-  "SUV": {
-    "Nissan": [
-      "Qashqai",
-      "Qashqai+2",
-      "Juke",
-      "X-Trail"
-    ],
-    "Hyundai": [
-      "Tucson",
-      "Creta",
-      "Kona",
-      "Santa Fe",
-      "ix35"
-    ],
-    "Kia": [
-      "Sportage",
-      "Seltos",
-      "Sonet",
-      "Sorento",
-      "Niro"
-    ],
-    "Peugeot": [
-      "2008",
-      "3008",
-      "5008"
-    ],
-    "Volkswagen": [
-      "Tiguan",
-      "T-Roc",
-      "T-Cross",
-      "Touareg"
-    ],
-    "Dacia": [
-      "Duster"
-    ],
-    "Renault": [
-      "Captur",
-      "Kadjar",
-      "Arkana",
-      "Koleos"
-    ],
-    "Seat": [
-      "Ateca",
-      "Arona",
-      "Tarraco"
-    ],
-    "Cupra": [
-      "Formentor"
-    ],
-    "Chery": [
-      "Tiggo 3X",
-      "Tiggo 4 Pro",
-      "Tiggo 7 Pro",
-      "Tiggo 8 Pro"
-    ],
-    "Haval": [
-      "Jolion",
-      "H6"
-    ],
-    "MG": [
-      "ZS",
-      "HS",
-      "RX5"
-    ],
-    "Toyota": [
-      "RAV4",
-      "C-HR"
-    ],
-    "Suzuki": [
-      "Vitara",
-      "Jimny",
-      "Fronx"
-    ],
-    "Citroën": [
-      "C3 Aircross",
-      "C5 Aircross"
-    ],
-    "Ford": [
-      "Kuga",
-      "EcoSport"
-    ],
-    "BMW": [
-      "X1",
-      "X3",
-      "X5"
-    ],
-    "Mercedes-Benz": [
-      "GLA",
-      "GLC",
-      "GLE"
-    ],
-    "Audi": [
-      "Q2",
-      "Q3",
-      "Q5"
-    ]
-  },
-  "4x4": {
-    "Toyota": [
-      "Hilux",
-      "Land Cruiser",
-      "Prado",
-      "Fortuner"
-    ],
-    "Mitsubishi": [
-      "L200",
-      "Pajero"
-    ],
-    "Isuzu": [
-      "D-Max"
-    ],
-    "Ford": [
-      "Ranger"
-    ],
-    "Nissan": [
-      "Navara",
-      "Patrol"
-    ],
-    "Volkswagen": [
-      "Amarok"
-    ],
-    "SsangYong": [
-      "Musso",
-      "Rexton"
-    ],
-    "Jeep": [
-      "Wrangler",
-      "Grand Cherokee"
-    ],
-    "Land Rover": [
-      "Defender",
-      "Discovery",
-      "Range Rover"
-    ],
-    "Great Wall": [
-      "Wingle 5",
-      "Wingle 7",
-      "Poer"
-    ],
-    "Mahindra": [
-      "Scorpio"
-    ]
-  },
-  "Utilitaire": {
-    "Citroën": [
-      "Berlingo",
-      "Nemo",
-      "Jumpy",
-      "Jumper"
-    ],
-    "Peugeot": [
-      "Partner",
-      "Bipper",
-      "Expert",
-      "Boxer"
-    ],
-    "Renault": [
-      "Kangoo",
-      "Express",
-      "Trafic",
-      "Master"
-    ],
-    "Fiat": [
-      "Fiorino",
-      "Doblo",
-      "Ducato",
-      "Scudo"
-    ],
-    "Volkswagen": [
-      "Caddy",
-      "Transporter",
-      "Crafter"
-    ],
-    "Dacia": [
-      "Dokker"
-    ],
-    "Ford": [
-      "Transit",
-      "Transit Connect",
-      "Tourneo"
-    ],
-    "Mercedes-Benz": [
-      "Citan",
-      "Vito",
-      "Sprinter"
-    ],
-    "Iveco": [
-      "Daily"
-    ],
-    "Opel": [
-      "Combo",
-      "Vivaro",
-      "Movano"
-    ]
-  },
-  "Autre": {
-    "Renault": [
-      "Scénic",
-      "Grand Scénic"
-    ],
-    "Citroën": [
-      "C4 Picasso",
-      "SpaceTourer"
-    ],
-    "Volkswagen": [
-      "Touran",
-      "Scirocco"
-    ],
-    "Dacia": [
-      "Lodgy"
-    ],
-    "Toyota": [
-      "Verso"
-    ],
-    "Peugeot": [
-      "RCZ"
-    ],
-    "BMW": [
-      "Série 2 Coupé",
-      "Série 4 Coupé"
-    ],
-    "Mercedes-Benz": [
-      "Classe C Coupé"
-    ],
-    "Audi": [
-      "A5"
-    ],
-    "Mazda": [
-      "MX-5"
-    ]
-  }
+import {cars} from './car-data.js'
+export const categories=['Citadine','Berline','SUV','4x4','Utilitaire','Autre']
+const norm=s=>String(s??'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}+]/gu,'')
+const fullIndex=new Map(),shortIndex=new Map(),entries=[]
+function entry(make,model,category,source,full=make+' '+model){
+ const alternatives=[]
+ if(make==='Volkswagen')alternatives.push('VW '+model)
+ if(make==='Mercedes-Benz')alternatives.push('Mercedes '+model,'Benz '+model,'MB '+model)
+ if(make==='SsangYong')alternatives.push('KGM '+model)
+ if(make==='Great Wall'||make==='Haval')alternatives.push('GWM '+model)
+ if(make==='BMW'&&model.startsWith('Série '))alternatives.push('BMW '+model.slice(6)+' Series',model.slice(6)+' Series')
+ if(make==='Mercedes-Benz'&&model.startsWith('Classe '))alternatives.push('Mercedes '+model.slice(7)+' Class','Mercedes-Benz '+model.slice(7)+' Class')
+ if(make==='Land Rover')alternatives.push(model.replace('Range Rover','Range'))
+ if(/^(Golf|Polo|Clio|Mégane) [1-8]$/.test(model)){
+  const roman=model.slice(0,-1)+['','I','II','III','IV','V','VI','VII','VIII'][+model.at(-1)]
+  alternatives.push(roman,make+' '+roman)
+ }
+ const words=[full,model,...alternatives].map(norm).filter(Boolean)
+ const parts=model.split(/\s+/).slice(1).map(norm).filter(Boolean)
+ return {make,model,category,full,source,words,parts}
 }
-export const categories=Object.keys(catalogue)
-const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9+]/g,'')
-const index=new Map()
-export const models=[]
-for(const [category,makes] of Object.entries(catalogue))
- for(const [make,models] of Object.entries(makes))
-  for(const model of models){
-   const full=make+' '+model
-   register(full,model,category)
-  }
-function register(full,model,category){
- models.push(full)
- for(const key of [full,model])index.set(norm(key),{full,category})
+for(const [make,model,i,source] of cars){
+ const e=entry(make,model,categories[i],source)
+ entries.push(e)
+ fullIndex.set(norm(e.full),e)
+ const k=norm(model)
+ shortIndex.set(k,shortIndex.has(k)?null:e)
+}
+const makes=[...new Set(entries.map(x=>x.make))].sort((a,b)=>b.length-a.length)
+const cached=new WeakMap()
+function additions(cfg){
+ const list=cfg.extraModels
+ if(!list?.length)return []
+ if(!cached.has(list))cached.set(list,list.map(({full,category})=>{
+  const make=makes.find(m=>full.toLowerCase().startsWith(m.toLowerCase()+' '))||full.split(' ')[0]
+  return entry(make,full.slice(make.length).trim()||make,category,-1,full)
+ }))
+ return cached.get(list)
+}
+function classified(e,cfg){
+ const override=e&&cfg.modelCategories?.[e.full]
+ return categories.includes(override)?{...e,category:override}:e
 }
 export function lookup(model,cfg={}){
- return index.get(norm(model))||cfg.extraModels?.find(x=>norm(x.full)===norm(model))
+ const k=norm(model)
+ if(!k)return
+ return classified(additions(cfg).find(x=>x.words[0]===k)||fullIndex.get(k)||shortIndex.get(k)||undefined,cfg)
 }
+export function suggest(query,cfg={},filter='',limit=15){
+ const q=norm(query)
+ if(!q&&!filter)return []
+ const tokens=String(query).split(/\s+/).map(norm).filter(Boolean)
+ const hits=[],extra=additions(cfg),seen=new Set()
+ function include(e){
+  if(filter&&classified(e,cfg).category!==filter)return
+  const w=e.words
+  let score
+  if(!q)score=4
+  else if(w[0]===q)score=0
+  else if(w[1]===q)score=1
+  else if(w.some(v=>v.startsWith(q)))score=2
+  else if(e.parts.some(v=>v.startsWith(q)))score=3
+  else if(tokens.length>1&&tokens.every(t=>w.some(v=>v.startsWith(t))||e.parts.some(v=>v.startsWith(t))))score=4
+  else return
+  if(seen.has(w[0]))return
+  seen.add(w[0])
+  hits.push({e,rank:score*10+e.source})
+ }
+ extra.forEach(include)
+ entries.forEach(include)
+ return hits.sort((a,b)=>a.rank-b.rank).slice(0,limit).map(x=>classified(x.e,cfg))
+}
+export const vehicleCount=entries.length
 export function categoryDenied(cfg,category,id){
  const rules=cfg.categoryExclusions||{}
  return categories.includes(category)?!!rules[category]?.includes(id):

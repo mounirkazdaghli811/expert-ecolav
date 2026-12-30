@@ -1,29 +1,29 @@
 import {$,lang,route,L,button as btn,field,submit,box,check,action,copy,wa,draft,notice,modal,close,screen,listen,download,go} from './main.js'
 import {washDescription,esc,clock,shift,icon} from './shared.js'
-import {categories,catalogue,categoryOf,priced,categoryDenied,unavailable,lookup} from './vehicles.js'
+import {searchBox,initSearch,badge,categoryLabel} from "./car-search.js"
+import {categories,priced,categoryDenied,unavailable,lookup} from './vehicles.js'
 const {t,row,href,labels:l,money,duration,date,name}=L
 const labels=['Véhicule|Vehicle|Veicolo|السيارة','Prestations|Services|Servizi|الخدمات','Horaire|Time|Orario|الموعد','Coordonnées|Details|Contatti|البيانات','Vérification|Review|Riepilogo|المراجعة'].map(row)
 const back=t('Retour','Back','Indietro','رجوع'),next=t('Continuer','Continue','Continua','متابعة'),confirmLabel=t('Confirmer','Confirm','Conferma','تأكيد')
-const plate=t('Immatriculation','License plate','Targa','رقم اللوحة'),model=t('Modèle','Model','Modello','الطراز'),phone=t('Téléphone','Phone','Telefono','الهاتف')
+const plate=t('Immatriculation','License plate','Targa','رقم اللوحة'),phone=t('Téléphone','Phone','Telefono','الهاتف')
 const cars=['Citadine|City car|Utilitaria|سيارة صغيرة','Berline|Sedan|Berlina|سيدان','SUV|SUV|SUV|رياضية','4×4|4WD|4×4|دفع رباعي','Utilitaire|Van|Furgone|نفعية','Autre|Other|Altro|أخرى'].map(row)
 const points=t('points potentiels','potential points','punti potenziali','نقطة محتملة')
 let ctx,d,ref,r,move=false,days=[],q,seq=0
+let filter=''
+async function chooseVehicle(value,car){
+ const match=lookup(value,ctx.settings)
+ if(!match){filter='';await step(0);notice(t('Sélectionnez le modèle exact.','Select the exact model.','Seleziona il modello esatto.','اختر الطراز الصحيح.'));return}
+ d={ids:d.ids,category:match.category,saved:!!car&&car.model===match.full,vehicle_model:match.full,vehicle_plate:car?.plate||'',owner:ctx.customer?.id}
+ filter=''
+ await step(1)
+}
 const denied=id=>unavailable(ctx.settings,d.vehicle_model,id,d.category)
 const restriction=id=>categoryDenied(ctx.settings,d.category,id)?
  t('Indisponible pour cette catégorie','Unavailable for this category','Non disponibile per questa categoria','غير متاح لهذه الفئة'):lookup(d.vehicle_model,ctx.settings)?
  t('Indisponible pour ce modèle','Unavailable for this model','Non disponibile per questo modello','غير متاح لهذا الطراز'):
  t('Sélectionnez un modèle du catalogue','Select a listed model','Seleziona un modello dal catalogo','اختر طرازًا من القائمة')
 const services=()=>priced(ctx.services,ctx.settings,d.category)
-function picker(){
- if(!catalogue[d.category]||d.saved&&lookup(d.vehicle_model,ctx.settings))return esc(d.vehicle_model||'')
- const options=Object.entries(catalogue[d.category]).map(([make,models])=>
-  '<optgroup label="'+esc(make)+'">'+models.map(m=>{
-   const value=make+' '+m
-   return '<option '+(value===d.vehicle_model?'selected':'')+'>'+esc(value)+'</option>'
-  }).join('')+'</optgroup>').join('')
- const added=(ctx.settings.extraModels||[]).filter(x=>x.category===d.category).map(x=>'<option '+(x.full===d.vehicle_model?'selected':'')+'>'+esc(x.full)+'</option>').join('')
- return '<label>'+model+'<select name="catalogue"><option value="">'+t('Choisir un modèle','Choose a model','Scegli un modello','اختر طرازًا')+'</option>'+options+added+'</select></label>'
-}
+function picker(){return badge(lookup(d.vehicle_model,ctx.settings))+btn('step',t('Changer de véhicule','Change vehicle','Cambia veicolo','تغيير السيارة'),0)}
 const selected=()=>services().filter(s=>d.ids.includes(s.id))
 const save=()=>draft(d)
 const lines=items=>items.map(i=>`<div class="row"><span>${name(i)}<small>${duration(i.duration)}</small></span><b>${money(i.price)}</b></div>`).join('')
@@ -42,21 +42,21 @@ async function step(n){
  d.step=n;save()
  if(n===0){
   const garage=(ctx.customer?.vehicles||[]).map((v,k)=>btn('saved',esc(v.model)+' · '+esc(v.plate),k)).join('')
-  screen(title(n)+`<div class="split">${box(labels[0],`${garage}<div class="cars">${cars.map((v,i)=>btn('car',`<img src="/site/assets/car-${categories[i].toLowerCase()}.svg" width="256" height="136" alt="">${v}`,i)).join('')}</div>`)}
-  ${box(l[1],`${lines(selected())}<p>${t('Choisissez la catégorie pour voir les tarifs.','Choose a category for prices.','Scegli la categoria per i prezzi.','اختر الفئة لعرض الأسعار.')}</p>${!ctx.customer?`<a href="${href('compte')}">${l[10]}</a>`:''}`)}</div>`)
+  screen(title(n)+`<div class="split">${box(labels[0],`${garage}${filter?btn('car',categoryLabel(filter)+' ×',categories.indexOf(filter)):''}${searchBox(ctx.settings,'','vehicle_model',filter)}<small>${t('Filtrer par catégorie','Filter by category','Filtra per categoria','تصفية حسب الفئة')}</small><div class="cars">${cars.map((v,i)=>btn('car',`<img src="/site/assets/car-${categories[i].toLowerCase()}.svg" width="256" height="136" alt="">${v}`,i).replace('<button ','<button aria-pressed="'+(filter===categories[i])+'" ')).join('')}</div>`)}
+  ${box(l[1],`${lines(selected())}<p>${t('Choisissez votre modèle. La catégorie et les tarifs sont calculés automatiquement.','Choose your model to see its category and rates.','Scegli il modello per vedere categoria e prezzi.','اختر الطراز لعرض الفئة والأسعار.')}</p>${!ctx.customer?`<a href="${href('compte')}">${l[10]}</a>`:''}`)}</div>`)
  }else if(n===1){
   d.ids=d.ids.filter(id=>!categoryDenied(ctx.settings,d.category,id))
   save()
   if(lookup(d.vehicle_model,ctx.settings)){
    d.ids=d.ids.filter(id=>!denied(id));save()
   }
-  screen(title(n)+`<div class="split">${box(l[1]+(d.category?` · ${esc(d.category)}`:""),`${picker()}<div>${services().map(s=>`<label class="check wash-row"><input type="checkbox" data-id="${s.id}" ${denied(s.id)?'disabled':''} ${d.ids.includes(s.id)&&!denied(s.id)?'checked':''}><span>${name(s)}<small>${denied(s.id)?restriction(s.id):duration(s.duration)}</small></span><b>${money(s.price)}</b><small class="wash-copy">${esc(washDescription(s.id,t))}</small></label>`).join('')}</div>`)}<aside class="panel" id="bill">${estimate()}</aside></div>`)
+  screen(title(n)+`<div class="split">${box(l[1]+(d.category?` · ${categoryLabel(d.category)}`:""),`${picker()}<div>${services().map(s=>`<label class="check wash-row"><input type="checkbox" data-id="${s.id}" ${denied(s.id)?'disabled':''} ${d.ids.includes(s.id)&&!denied(s.id)?'checked':''}><span>${name(s)}<small>${denied(s.id)?restriction(s.id):duration(s.duration)}</small></span><b>${money(s.price)}</b><small class="wash-copy">${esc(washDescription(s.id,t))}</small></label>`).join('')}</div>`)}<aside class="panel" id="bill">${estimate()}</aside></div>`)
  }else if(n===2)await calendar(d.date>=ctx.now.date?d.date:ctx.now.date)
  else if(n===3){
   const c=ctx.customer
   screen(title(n)+`<div class="split">${box(labels[3],`<form id="details" class="stack">
   ${c?`<b>${esc(c.name)}</b>`:`<p>${t('Sans compte, un numéro de téléphone ou une immatriculation suffit.','Guests need a phone number or a plate.','Per gli ospiti basta un telefono o una targa.','للضيف، يكفي رقم الهاتف أو اللوحة.')}</p><a href="${href('compte')}">${t('Connexion ou inscription','Sign in or register','Accedi o registrati','الدخول أو التسجيل')}</a>${field(phone,'phone','tel',d.phone,false)}`}
-  ${field(model,'vehicle_model','text',d.vehicle_model,!!c,'maxlength="120"')}
+  ${badge(lookup(d.vehicle_model,ctx.settings))}
   ${field(plate,'vehicle_plate','text',d.vehicle_plate,!!c,'maxlength="60"')}
   ${submit(next)}</form>`)}${box(labels[2],`<p>${at({...d,duration:q.duration})}</p>${lines(selected())}`)}</div>`)
  }else if(n===4){
@@ -119,8 +119,11 @@ async function click(op,key){
  if(op==='step'){delete d.key;await step(+key)}
  if(['car','saved'].includes(op)){
    const car=op==='saved'?ctx.customer.vehicles[+key]:null
-   d={ids:d.ids,category:car?categoryOf(car.model,'Autre',ctx.settings):categories[key],saved:!!car,vehicle_model:car?.model||'',vehicle_plate:car?.plate||'',owner:ctx.customer?.id}
-   await step(1)
+   if(car)return chooseVehicle(car.model,car)
+   filter=filter===categories[key]?'':categories[key]
+   await step(0)
+   const search=$('.car-search [role=combobox]')
+   search.focus();search.click()
  }
  if(op==='clear'){d.ids=[];await step(1)}
  if(op==='quote')await wa(selected().map(x=>x.name).join(' + '))
@@ -177,7 +180,7 @@ async function form(id,b){
  if(id==='details'){
    if(!ctx.customer&&!b.phone.trim()&&!b.vehicle_plate.trim())throw Error(phone+' / '+plate)
    if(b.phone&&!/^\+?\d+$/.test(b.phone.replace(/[\s().-]/g,'')))throw Error(phone)
-   if(b.vehicle_plate!==d.vehicle_plate||b.vehicle_model!==d.vehicle_model)d.saved=false
+   if(b.vehicle_plate!==d.vehicle_plate)d.saved=false
    Object.assign(d,b);delete d.key
    await step(4)
  }
@@ -189,10 +192,10 @@ async function form(id,b){
  if(id==='invoice'){await download('invoice',r.id,ref.secret,b.billing);close();await visit()}
 }
 export async function init(c){
- ctx=c;d=draft()
+ ctx=c;d=draft();initSearch(()=>ctx.settings)
  listen(click,form)
  document.addEventListener('change',e=>{
-  if(e.target.name==='catalogue'){d.vehicle_model=e.target.value;d.saved=false;delete d.key;step(1).catch(err=>notice(err.message));return}
+  if(e.target.closest('.car-search')&&e.target.name==='vehicle_model'){chooseVehicle(e.target.value).catch(err=>notice(err.message));return}
   if(e.target.name==='day'&&e.target.value)calendar(e.target.value).catch(err=>notice(err.message))
   if(!e.target.dataset.id)return
   d.ids=Array.from(document.querySelectorAll('[data-id]:checked'),x=>+x.dataset.id)
@@ -208,7 +211,9 @@ export async function init(c){
  }
  if(d.owner&&ctx.customer?.id!==d.owner)d={step:0,ids:d.ids}
  if(!d.ids.every(id=>ctx.services.some(s=>s.id===id)))d={step:1,ids:[]}
- if(d.step>0&&!categories.includes(d.category))d.step=0
+ const car=lookup(d.vehicle_model,ctx.settings)
+ if(car){d.category=car.category;d.vehicle_model=car.full}
+ else d.step=0
  if(d.step>1&&d.ids.some(denied))d.step=1
  if(d.step>=3){
   try{
