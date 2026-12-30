@@ -55,7 +55,7 @@ async function step(n){
  else if(n===3){
   const c=ctx.customer
   screen(title(n)+`<div class="split">${box(labels[3],`<form id="details" class="stack">
-  ${c?`<b>${esc(c.name)}</b>`:`<p>${t('Sans compte, un numéro de téléphone ou une immatriculation suffit.','Guests need a phone number or a plate.','Per gli ospiti basta un telefono o una targa.','للضيف، يكفي رقم الهاتف أو اللوحة.')}</p><a href="${href('compte')}">${t('Connexion ou inscription','Sign in or register','Accedi o registrati','الدخول أو التسجيل')}</a>${field(phone,'phone','tel',d.phone,false)}`}
+  ${c?`<b>${esc(c.name)}</b>`:`<a href="${href('compte')}">${t('Connexion ou inscription','Sign in or register','Accedi o registrati','الدخول أو التسجيل')}</a>${field(t('Nom et prénom','Full name','Nome e cognome','الاسم الكامل'),'name','text',d.name,true,'maxlength="100" autocomplete="name"')}${field(phone,'phone','tel',d.phone,true,'autocomplete="tel" maxlength="24"')}`}
   ${badge(lookup(d.vehicle_model,ctx.settings))}
   ${field(plate,'vehicle_plate','text',d.vehicle_plate,!!c,'maxlength="60"')}
   ${submit(next)}</form>`)}${box(labels[2],`<p>${at({...d,duration:q.duration})}</p>${lines(selected())}`)}</div>`)
@@ -63,7 +63,7 @@ async function step(n){
   const fresh=await action('quote',{ids:d.ids,date:d.date,category:d.category,vehicle_model:d.vehicle_model})
   const changed=d.revision&&d.revision!==fresh.revision
   q=fresh;d.category=q.category;d.revision=q.revision;d.key||=crypto.randomUUID();save()
-  screen(title(n)+`<div class="split">${box(labels[4],`${changed?'<p class="error">'+t('Tarif mis à jour','Updated quote','Tariffa aggiornata','تم تحديث السعر')+'</p>':''}<b>${at({...d,duration:q.duration})}</b><p>${esc([d.category,d.vehicle_model,d.vehicle_plate,d.phone].filter(Boolean).join(' · '))}</p>${lines(q.lines)}${adjust(q.discount)}`)}
+  screen(title(n)+`<div class="split">${box(labels[4],`${changed?'<p class="error">'+t('Tarif mis à jour','Updated quote','Tariffa aggiornata','تم تحديث السعر')+'</p>':''}<b>${at({...d,duration:q.duration})}</b><p>${esc([d.category,d.vehicle_model,d.vehicle_plate,d.name,d.phone].filter(Boolean).join(' · '))}</p>${lines(q.lines)}${adjust(q.discount)}`)}
   ${box(money(q.total)+' · '+duration(q.duration),`<p>${t('Paiement sur place. Un supplément est possible après examen du véhicule.','Pay at the station. A surcharge may apply after inspection.','Pagamento in sede. Possibile supplemento dopo la verifica.','الدفع في المحطة. قد تُضاف تكلفة بعد المعاينة.')}</p><small>${Math.round(q.total*.0007)} ${points}</small><b>${ctx.settings.methods.join(' · ')}</b>
    ${btn('confirm',t('Confirmer la réservation','Confirm booking','Conferma prenotazione','تأكيد الحجز'),'',true)}${btn('step',back,3)}`)}</div>`)
  }
@@ -83,7 +83,7 @@ async function calendar(from,first=false){
  ${field(t('Date','Date','Data','التاريخ'),'day','date',from,true,'min="'+ctx.now.date+'"')}
  ${btn('first',t('Premier jour disponible','First available day','Primo giorno libero','أول يوم متاح'))}
  ${btn('week',t('Semaine suivante','Next week','Settimana seguente','الأسبوع التالي'),shift(from,7))}</div>
- <div class="tiles">${days.map((x,i)=>`<button data-do="day" data-key="${i}" class="tile">${date(x.date)}<small>${x.closed?t('Fermé','Closed','Chiuso','مغلق'):x.slots.length+' '+t('horaires','times','orari','موعد')}</small></button>`).join('')}</div>
+ <div class="tiles">${days.map((x,i)=>`<button data-do="day" data-key="${i}" class="tile">${date(x.date)}<small>${x.closed?t('Fermé','Closed','Chiuso','مغلق'):x.slots.length?'':t('Complet','Full','Completo','مكتمل')}</small></button>`).join('')}</div>
  <div id="times" class="stack"></div></section>`)
  dayAt(0)
 }
@@ -91,11 +91,10 @@ function dayAt(n){
  const day=days[n];d.date=day.date;delete d.start
  if(!move)save()
  document.querySelectorAll('[data-do="day"]').forEach((el,i)=>el.setAttribute('aria-pressed',i===n?'true':'false'))
- const times=primary=>day.slots.filter(s=>s.primary===primary).map(s=>btn('time',clock(s.start),s.start)).join('')
- const extra=times(false)
+ const times=day.slots.map(s=>btn('time',clock(s.start),s.start)).join('')
+
  $('#times').innerHTML=`<h3>${date(d.date,true)} · ${money(day.total)} · ${duration(q.duration)}</h3>
- <div class="tiles">${times(true)}</div>
- ${extra?`<details ${!times(true)?'open':''}><summary>${t('Autres horaires','More times','Altri orari','أوقات أخرى')} ${icon('ChevronDown')}</summary><div class="tiles">${extra}</div></details>`:''}
+ <div class="tiles">${times}</div>
  ${!day.slots.length?`<p>${t('Aucun horaire disponible','No openings','Nessun orario disponibile','لا مواعيد متاحة')}</p>`:''}
  ${!move&&!day.closed&&ctx.customer?.vehicles.length?btn('wait',l[13]):''}`
 }
@@ -104,7 +103,7 @@ async function visit(){
  r=await action('booking',ref)
  const done=r.status==='cancelled'
  const guest=ref.secret?`<p>${t('Conservez votre lien privé pour gérer la réservation.','Save the private link to manage your booking.','Conserva il link privato per la gestione.','احتفظ بالرابط الخاص لإدارة حجزك.')}</p>${btn('private',t('Copier le lien privé','Copy private link','Copia link privato','نسخ الرابط الخاص'))}`:''
- screen(`<div class="split">${box('#'+r.id+' · '+(done?t('Annulé','Cancelled','Annullata','ملغى'):r.wash_finished_at?t('Prêt','Ready','Pronto','جاهزة'):r.wash_started_at?t('En cours','In progress','In corso','قيد الغسيل'):t('Confirmé','Confirmed','Confermata','مؤكد')),`<b>${at(r)}</b><p>${esc(r.vehicle)} · ${t('Piste','Lane','Pista','المسار')} ${r.lane}</p>${lines(r.items)}${adjust(r.discount_amount,r.surcharge_amount)}<h3>${money(r.total)}</h3>
+ screen(`<div class="split">${box('#'+r.id+' · '+(done?t('Annulé','Cancelled','Annullata','ملغى'):r.wash_finished_at?t('Prêt','Ready','Pronto','جاهزة'):r.wash_started_at?t('En cours','In progress','In corso','قيد الغسيل'):t('Confirmé','Confirmed','Confermata','مؤكد')),`<b>${at(r)}</b><p>${esc(r.vehicle)}</p>${lines(r.items)}${adjust(r.discount_amount,r.surcharge_amount)}<h3>${money(r.total)}</h3>
  <div class="actions">${r.changeable?btn('move',t('Déplacer','Reschedule','Sposta','تغيير الموعد'))+btn('cancel',t('Annuler','Cancel','Annulla','إلغاء')):''}${btn('repeat',t('Réserver à nouveau','Book again','Prenota di nuovo','حجز جديد'))}</div>
  ${r.wash_finished_at?btn('review',l[6]):''}${guest}`)}
  ${box(t('Mes documents','Documents','Documenti','وثائقي'),`<div id="qr"></div>${btn('pdf','PDF · '+l[12],'booking')}
@@ -178,8 +177,8 @@ async function click(op,key){
 }
 async function form(id,b){
  if(id==='details'){
-   if(!ctx.customer&&!b.phone.trim()&&!b.vehicle_plate.trim())throw Error(phone+' / '+plate)
-   if(b.phone&&!/^\+?\d+$/.test(b.phone.replace(/[\s().-]/g,'')))throw Error(phone)
+   if(!ctx.customer&&!/\p{L}/u.test(b.name.trim()))throw Error(t('Nom obligatoire','Name required','Nome obbligatorio','الاسم مطلوب'))
+   if(!ctx.customer&&!/^(?:\d{8}|(?:\+|00)[1-9]\d{7,14}|216\d{8})$/.test(b.phone.replace(/[\s().-]/g,'')))throw Error(phone)
    if(b.vehicle_plate!==d.vehicle_plate)d.saved=false
    Object.assign(d,b);delete d.key
    await step(4)
@@ -220,6 +219,7 @@ export async function init(c){
    const fresh=await action('times',{date:d.date,ids:d.ids,category:d.category,vehicle_model:d.vehicle_model})
    q=fresh.quote
    if(!fresh.days[0].slots.some(x=>x.start===d.start))d.step=2
+   if(d.step===4&&!ctx.customer&&(!d.name||!d.phone))d.step=3
    if(d.step===4&&ctx.customer&&(!d.vehicle_plate||!d.vehicle_model))d.step=3
   }catch{d.step=1}
  }

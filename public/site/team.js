@@ -55,7 +55,7 @@ function booking(r){
  const car=lookup(r.vehicle_model,config)
  const review=car?.source>1&&!config.modelCategories?.[car.full]
  return `<article class="stack job" draggable="${can('owner')&&!r.wash_started_at&&r.status==='confirmed'}" data-job="${r.id}">
- <b>${line(r)}</b><small>${categoryLabel(car?.category)}${review?' · '+t('Catégorie à vérifier','Check category','Verifica categoria','تحقق من الفئة'):''}</small><small>${r.items.map(name).join(' + ')}</small>
+ <b>${line(r)}</b>${r.guest_phone!=null?'<small>'+esc([r.guest_name,r.guest_phone].filter(Boolean).join(' · '))+'</small>':''}<small>${categoryLabel(car?.category)}${review?' · '+t('Catégorie à vérifier','Check category','Verifica categoria','تحقق من الفئة'):''}</small><small>${r.items.map(name).join(' + ')}</small>
  <div class="actions"><span class="good">${state(r)}</span>${r.wash_started_at&&!r.wash_finished_at?`<span data-eta="${esc(r.wash_eta_at)}"></span>`:''}
  ${r.total!=null?money(r.total):''}${r.paid_at?'✓':''}</div>
  ${r.status!=='confirmed'?'':`<div class="actions">

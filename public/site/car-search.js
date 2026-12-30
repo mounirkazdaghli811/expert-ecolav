@@ -12,7 +12,7 @@ export function badge(car){
 export function searchBox(cfg,value='',key='vehicle_model',filter=''){
  const id='vehicle-'+(++seq),car=lookup(value,cfg)
  return `<div class="car-search" data-filter="${esc(filter)}">
- <label for="${id}">${t('Marque ou modèle','Make or model','Marca o modello','الماركة أو الطراز')}</label>
+ <div class="car-search-label"><label for="${id}">${t('Marque ou modèle','Make or model','Marca o modello','الماركة أو الطراز')}</label><a href="https://vehiclesdb.com" title="Vehicle data by VehiclesDB · CC BY 4.0" target="_blank" rel="noopener"><img src="/site/assets/vehiclesdb.png" width="24" height="24" alt="Vehicle data by VehiclesDB"></a></div>
  <input type="search" required maxlength="120" id="${id}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-list" autocomplete="off" spellcheck="false" value="${esc(car?.full||value)}" placeholder="${t('Ex. Clio, Golf, Toyota…','E.g. Clio, Golf, Toyota…','Es. Clio, Golf, Toyota…','مثلاً Clio، Golf، Toyota…')}">
  <input type="hidden" name="${key}" value="${esc(car?.full||'')}">
  <div role="listbox" id="${id}-list" hidden></div><div role="status">${badge(car)}</div></div>`

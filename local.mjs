@@ -78,7 +78,7 @@ export function localApp(deps){
  function submit(b,uid){
   const key=txt(b.key,100)
   must(/^[a-f0-9-]{32,64}$/i.test(key)&&b.confirm===true)
-  const fp=digest(JSON.stringify([uid,b.ids,b.date,b.start,b.phone,b.vehicle_model,b.vehicle_plate,b.revision]))
+  const fp=digest(JSON.stringify([uid,b.ids,b.date,b.start,b.name,b.phone,b.vehicle_model,b.vehicle_plate,b.revision]))
   const saved=get('SELECT * FROM submissions WHERE k=?',digest(key))
   const secret=digest('guest:'+key+conf('admin_salt'))
   if(saved){
@@ -92,7 +92,7 @@ export function localApp(deps){
   const start=integer(b.start,0,1439)
   if(!slots(q.date,q.duration).some(x=>x.start===start))bad('Créneau indisponible.',409,{reason:'slot'})
   if(uid&&b.saved&&!safeCustomer(customer(uid)).vehicles.some(v=>v.plate===b.vehicle_plate&&v.model===b.vehicle_model))bad()
-  const {id}=reserve({services:b.ids,date:b.date,start,vehicle_model:b.vehicle_model,vehicle_plate:b.vehicle_plate,language:b.language,phone:b.phone,notes:q.category,category:q.category},{role:uid?'client':'guest',customer_id:uid,catalogue:true})
+  const {id}=reserve({services:b.ids,date:b.date,start,vehicle_model:b.vehicle_model,vehicle_plate:b.vehicle_plate,language:b.language,name:b.name,phone:b.phone,notes:q.category,category:q.category},{role:uid?'client':'guest',customer_id:uid,catalogue:true})
   run('UPDATE reservations SET total=?,discount_amount=?,discount_reason=? WHERE id=?',q.total,q.discount,q.discount?'Fidélité / offre':'',id)
   run('INSERT INTO submissions VALUES(?,?,?)',digest(key),fp,id)
   if(!uid)run('INSERT INTO access VALUES(?,?,?)',id,digest(secret),Date.now()+(Math.max(0,dist(b.date,start))+90*1440)*60000)
@@ -206,7 +206,7 @@ export function localApp(deps){
    const days=[]
    for(let n=0;n<(b.first?90:7);n++){
      const day=addDay(date,n),choices=slots(day,q.duration,false,r?.id||0)
-     days.push({date:day,closed:closed(day),slots:choices.map(({start,primary})=>({start,primary})),total:r?moveCost(r,uid,day):quote({...b,date:day},uid).total})
+     days.push({date:day,closed:closed(day),slots:choices.map(({start})=>({start})),total:r?moveCost(r,uid,day):quote({...b,date:day},uid).total})
      if(b.first&&choices.length)break
    }
    return {days,quote:q}
