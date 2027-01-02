@@ -58,7 +58,11 @@ function show(n,popup){
  if(popup)modal(l[3]+' · '+(photo+1)+'/3',`<img class="bigpic" src="${src}" alt="${esc(alt)}"><div dir="ltr" class="actions"><button data-big="-1" aria-label="-1">${icon('ArrowLeft')}</button><button data-big="1" aria-label="+1">${icon('ArrowRight')}</button></div>`)
  else {
   const scene=$('#scene')
-  scene.removeAttribute('srcset');scene.src=src;scene.alt=alt
+  const small='/site/assets/'+pictures[photo]+'-small.webp'
+  const source=scene.closest('picture')?.querySelector('source')
+  if(source)source.srcset=small
+  scene.srcset=small+' 850w, '+src+(photo===1?' 1536w':' 1774w')
+  scene.src=src;scene.alt=alt
   scene.classList.toggle('detail',photo!==0)
   $('#count').textContent='0'+(photo+1)+' / 03'
  }

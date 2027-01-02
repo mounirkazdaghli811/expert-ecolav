@@ -32,7 +32,17 @@ try{
  for await(const data of p.stdout)if(String(data).includes('http://'))break
 
  for(const path of ['/fr/','/it/','/ar/','/en/','/fr/compte/','/fr/administration/','/site/assets/sora.woff2'])assert.equal((await fetch(base+path)).status,200,path)
- const robots=await (await fetch(base+'/robots.txt')).text()
+ const rules=await fetch(base+'/robots.txt')
+ const robots=await rules.text()
+ assert.match(robots,/^Allow: \/$/m)
+ assert.equal(rules.headers.get('cache-control'),'public, max-age=86400')
+ const media=await fetch(base+'/site/assets/portrait-small.webp',{method:'HEAD'})
+ assert.equal(media.headers.get('content-type'),'image/webp')
+ assert.equal(media.headers.get('cache-control'),'public, max-age=86400')
+ const canonical=await fetch(base+'/fr//prestations//lavage-moteur?utm_source=test',{redirect:'manual'})
+ assert.equal(canonical.status,301)
+ assert.equal(canonical.headers.get('location'),'/fr/prestations/lavage-moteur/?utm_source=test')
+ assert.match((await fetch(base+'/api/health')).headers.get('x-robots-tag'),/noindex/)
  const map=await (await fetch(base+'/sitemap.xml')).text()
  const urls=[...map.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>new URL(m[1]))
  assert.equal(urls.length,4*(7+6))
@@ -42,6 +52,7 @@ try{
  for(const u of urls){
   const response=await fetch(base+u.pathname)
   assert.equal(response.status,200)
+  assert.equal(response.headers.get('x-robots-tag'),null)
   const html=await response.text()
   assert(!html.includes('noindex'))
   assert(html.includes('rel="canonical" href="'+u.href+'"'))
@@ -54,7 +65,9 @@ try{
  }
  assert.equal(titles.size,urls.length)
  for(const key of ['compte','administration','suivi','attente','reserver','confidentialite']){
-  assert((await (await fetch(base+'/fr/'+key+'/')).text()).includes('noindex'))
+  const response=await fetch(base+'/fr/'+key+'/')
+  assert.match(response.headers.get('x-robots-tag'),/noindex/)
+  assert((await response.text()).includes('noindex'))
  }
  assert.equal((await fetch(base+'/fr/prestations/lavage-moteur/invalid/')).status,404)
  const guest=session(),owner=session()

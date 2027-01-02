@@ -55,6 +55,16 @@ body:has(.hero) .wa:not(.visible){visibility:hidden}
 #flow{padding-bottom:72px;min-height:55vh}
 .heading{padding-bottom:26px}
 .heading h1{font-size:clamp(28px,4vw,54px)}
+.process picture,.panorama picture,.gallery picture{display:block;min-width:0}
+.process .actions{margin-top:var(--lg)}
+.crumbs{gap:6px 12px;flex-wrap:wrap;color:var(--muted);font-size:var(--small);margin-bottom:var(--md)}
+.crumbs a:hover,.crumbs a:focus-visible{color:var(--focus);text-decoration:underline;text-underline-offset:4px}
+.crumbs [aria-current]{flex:0 1 auto;min-width:0}
+.service-info{padding-top:0}
+.service-info h2{color:var(--green);font-size:clamp(1.4rem,2.5vw,2rem)}
+.service-info p{line-height:1.65;max-width:67ch;margin-block:var(--md)}
+.service-info .rate-note,.service-info .where{color:var(--muted)}
+.service-info .where{margin-block:var(--xl) 0;padding-top:var(--lg);border-top:1px solid var(--line)}
 .stack{display:grid;gap:16px;align-content:start;min-width:0}
 .split{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);gap:32px;align-items:start}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(16px,2.4vw,32px);min-width:0}

@@ -14,10 +14,17 @@ export function locale(lang){
  const money=m=>new Intl.NumberFormat(lang,{minimumFractionDigits:m%1000?2:0,maximumFractionDigits:3}).format(m/1000)+' TND'
  const duration=m=>[m>=60?Math.floor(m/60)+t(' h',' h',' h',' س'):'',m%60?m%60+t(' min',' min',' min',' دق'):''].filter(Boolean).join(' ')||'0 min'
  const date=(d,long=false)=>new Intl.DateTimeFormat(lang,{weekday:'short',day:'numeric',month:'short',year:long?'numeric':undefined,timeZone:'Africa/Tunis'}).format(new Date(d+'T12:00:00Z'))
- const name=s=>esc(t(s.name.replace("des sieges","des sièges"),([null,'Interior restoration','Interior & exterior','Engine cleaning','Headliner cleaning','Carpet cleaning','Interior & exterior with wax','Seat cleaning','Exterior wash',null,null,'Interior plastic restoration','Interior wash'])[s.id],s.name_it||[null,'Ripristino interni','Interni ed esterni','Lavaggio motore','Pulizia cielo','Pulizia moquette','Interni ed esterni con cera','Pulizia sedili','Lavaggio esterni',null,null,'Rinnovo plastiche interne','Lavaggio interni'][s.id],[null,'تجديد المقصورة','غسيل داخلي وخارجي','تنظيف المحرك','تنظيف بطانة السقف','تنظيف السجاد','غسيل داخلي وخارجي مع التشميع','تنظيف المقاعد','غسيل خارجي',null,null,'تجديد البلاستيك الداخلي','غسيل داخلي'][s.id]))
+ // The catalogue and forms interpolate HTML. Structured data needs plain text.
+ const serviceName=s=>{
+  const fr=s.name.replace('des sieges','des sièges')
+  if(s.id===10&&/^sp[ée]cial$/i.test(fr.trim()))
+   return t('Formule spéciale','Special wash',s.name_it&&!/^sp[ée]cial$/i.test(s.name_it)?s.name_it:'Lavaggio speciale','غسيل خاص')
+  return t(fr,[null,'Interior restoration','Interior & exterior','Engine cleaning','Headliner cleaning','Carpet cleaning','Interior & exterior with wax','Seat cleaning','Exterior wash',null,null,'Interior plastic restoration','Interior wash'][s.id],s.name_it||[null,'Ripristino interni','Interni ed esterni','Lavaggio motore','Pulizia cielo','Pulizia moquette','Interni ed esterni con cera','Pulizia sedili','Lavaggio esterni',null,null,'Rinnovo plastiche interne','Lavaggio interni'][s.id],[null,'تجديد المقصورة','غسيل داخلي وخارجي','تنظيف المحرك','تنظيف بطانة السقف','تنظيف السجاد','غسيل داخلي وخارجي مع التشميع','تنظيف المقاعد','غسيل خارجي',null,null,'تجديد البلاستيك الداخلي','غسيل داخلي'][s.id])
+ }
+ const name=s=>esc(serviceName(s))
  const labels=['Accueil|Home|Home|الرئيسية','Prestations|Services|Servizi|الخدمات','Le lavage vapeur|Steam cleaning|Lavaggio a vapore|الغسيل بالبخار','Galerie|Gallery|Galleria|الصور','Notre histoire|Our story|La nostra storia|قصتنا','Fidélité|Rewards|Fedeltà|الوفاء','Avis|Reviews|Recensioni|الآراء','Contact|Contact|Contatti|اتصل بنا','Confidentialité|Privacy|Privacy|الخصوصية','Réserver|Book|Prenota|احجز','Compte|Account|Account|حسابي','Administration|Administration|Amministrazione|الإدارة','Ma réservation|My booking|La mia prenotazione|حجزي','Liste d’attente|Waiting list|Lista d’attesa|قائمة الانتظار'].map(row)
  const demo=t('Démo locale','Local demo','Demo locale','نسخة تجريبية محلية')
- return {t,row,href,money,duration,date,name,labels,demo}
+ return {t,row,href,money,duration,date,name,serviceName,labels,demo}
 }
 
 const descriptions={
@@ -68,6 +75,12 @@ const descriptions={
     "Exterior only. We wash the bodywork with foaming car shampoo, clean the rims and wheel arches, rinse and dry with microfibre towels.",
     "Solo esterni. Lavaggio della carrozzeria con shampoo schiumogeno per auto, pulizia di cerchi e passaruota, risciacquo e asciugatura con panni in microfibra.",
     "غسيل خارجي فقط. نغسل الهيكل بشامبو رغوي للسيارات وننظف الجنوط وأقواس العجلات، ثم نشطف ونجفف بمناشف من الألياف الدقيقة."
+  ],
+  "10": [
+    "Appelez la station de Hammamet avant de réserver la formule spéciale. Indiquez votre modèle et les zones à nettoyer pour confirmer les soins inclus et le tarif.",
+    "Call our Hammamet car wash before booking the special wash. Tell us your car model and which areas need cleaning so we can confirm what’s included and the price.",
+    "Chiamaci a Hammamet prima di prenotare il lavaggio speciale. Indicaci il modello e le parti da pulire per confermare i trattamenti inclusi e il prezzo.",
+    "اتصل بمحطتنا في الحمامات قبل حجز الغسيل الخاص. أخبرنا بطراز سيارتك والأجزاء التي تريد تنظيفها لتأكيد ما تشملُه الخدمة والسعر."
   ],
   "11": [
     "Décrassage et remise à neuf des surfaces plastiques et vinyles. Nettoyage en profondeur du tableau de bord, des panneaux de portes, de la console centrale et des seuils de portes, suivi d’un soin rénovateur anti-UV et antistatique.",
