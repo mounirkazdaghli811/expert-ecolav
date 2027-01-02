@@ -1,4 +1,4 @@
-import {siteOrigin,publicSite,sitemap} from './seo.mjs'
+import {siteOrigin,publicSite,sitemap,indexable} from './seo.mjs'
 import {localApp} from './local.mjs';import {calendar} from './schedule.mjs';import {render} from './render.mjs';import {documentPDF} from './print.mjs';
 import http from 'node:http';
 import {loyaltyStore} from './loyalty.mjs';
@@ -348,7 +348,9 @@ setInterval(()=>{for(const [k,v] of attempts)if(Date.now()-v.t>=10000)attempts.d
 const limited=(key,max,window)=>{const a=attempts.get(key)||{n:0,t:Date.now()};if(Date.now()-a.t>=window){a.n=0;a.t=Date.now();}if(!attempts.has(key)&&attempts.size>=10000)return true;attempts.set(key,a);return ++a.n>max;};
 const local=localApp({db,get,all,run,conf,set,now,addDay,stationTime,requireDate,closed,slots,free,items,integer,plateFormat,phone,txt,canClientChange,rowRes,login,transaction,loyalty,credentials,match,safeCustomer,saveGarage,reserve,limited,hash,dir});
 Object.assign(mime,{'.woff2':'font/woff2','.webp':'image/webp'})
-const server=http.createServer(async(req,res)=>{try{const u=new URL(req.url,'http://localhost');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');res.setHeader('Permissions-Policy','camera=(), microphone=(self), geolocation=(self)');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");if(process.env.PUBLIC_HTTPS==='1')res.setHeader('Strict-Transport-Security','max-age=31536000');if(u.pathname.startsWith('/api/')){if(req.method==='POST'&&['/api/login','/api/register','/api/claim-account','/api/admin-login','/api/client-entry'].includes(u.pathname)){const ip=process.env.TRUST_PROXY==='1'?(req.headers['x-forwarded-for']||req.socket.remoteAddress):req.socket.remoteAddress;if(limited(String(ip)+u.pathname,12,10000)||(u.pathname==='/api/admin-login'&&limited('admin-global',5,10000))){res.setHeader('Retry-After','10');json(res,{error:'Trop de tentatives. Réessayez dans 10 secondes maximum.'},429);return;}}if(u.pathname==='/api/health')return json(res,{ok:true});
+const server=http.createServer(async(req,res)=>{try{const u=new URL(req.url,'http://localhost');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Frame-Options','DENY');res.setHeader('Permissions-Policy','camera=(), microphone=(self), geolocation=(self)');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");if(process.env.PUBLIC_HTTPS==='1')res.setHeader('Strict-Transport-Security','max-age=31536000');if(u.pathname.startsWith('/api/')){
+ res.setHeader('X-Robots-Tag','noindex, nofollow')
+ if(req.method==='POST'&&['/api/login','/api/register','/api/claim-account','/api/admin-login','/api/client-entry'].includes(u.pathname)){const ip=process.env.TRUST_PROXY==='1'?(req.headers['x-forwarded-for']||req.socket.remoteAddress):req.socket.remoteAddress;if(limited(String(ip)+u.pathname,12,10000)||(u.pathname==='/api/admin-login'&&limited('admin-global',5,10000))){res.setHeader('Retry-After','10');json(res,{error:'Trop de tentatives. Réessayez dans 10 secondes maximum.'},429);return;}}if(u.pathname==='/api/health')return json(res,{ok:true});
 if(['/api/admin/ai/status','/api/admin/ai/chat','/api/admin/ai/voice'].includes(u.pathname)){const endpoint=u.pathname.split('/').pop();const identity=()=>{auth(req,'admin');return {today:now().date,services:all('SELECT id,name,name_it,price,duration,active FROM services WHERE active=1 ORDER BY id')};};const context=cloud?await cloud.run(identity,false):identity();if(endpoint==='status'&&req.method==='GET')return json(res,aiStatus());if(!['chat','voice'].includes(endpoint)||req.method!=='POST')throw Object.assign(Error('Method not allowed.'),{status:405});if(!String(req.headers['content-type']||'').startsWith('application/json'))throw Error('Format JSON requis.');if(req.headers.origin){const origin=new URL(req.headers.origin);if(origin.host!==req.headers.host&&origin.host!==(process.env.PUBLIC_HOST||process.env.RENDER_EXTERNAL_HOSTNAME))throw Error('Origine non autorisée.');}if(limited('admin-ai:'+endpoint,endpoint==='chat'?10:5,60000))throw Object.assign(Error('AI rate limit. Retry later.'),{status:429});const input=await body(req);const out=endpoint==='chat'?await interpretCommand({...input,...context}):await transcribeCommand(input);return json(res,out);}const b=req.method==='GET'?{}:await body(req);if(u.pathname==='/api/pdf'){
  if(req.method!=='POST'||!String(req.headers['content-type']).startsWith('application/json')||limited('pdf',8,60000))return json(res,{error:'PDF'},429)
  const readDoc=()=>local.document(b,session(req))
@@ -361,7 +363,10 @@ const afterCommit=[];const execute=async()=>{const current=session(req);const ou
 if(out&&(!['admin','staff'].includes(current?.role)||u.pathname.startsWith('/api/guest/')))
  return JSON.parse(JSON.stringify(out,(k,v)=>['lane','lanes','primary','freeUntil'].includes(k)?undefined:v))
 return out;};const data=cloud?await cloud.run(execute,req.method!=='GET' && u.pathname!=='/api/client-entry' && !(u.pathname==='/api/local'&&['context','times','quote','booking'].includes(b.op))):await execute();json(res,data);for(const task of afterCommit)task();return;}const p=u.pathname
-if(p==='/robots.txt')return res.writeHead(200,{'Content-Type':'text/plain; charset=utf-8'}).end(publicSite?'User-agent: *\nAllow: /\nSitemap: '+siteOrigin+'/sitemap.xml\n':'User-agent: *\nDisallow: /\n')
+if(p==='/robots.txt')return res.writeHead(200,{
+ 'Content-Type':'text/plain; charset=utf-8',
+ 'Cache-Control':publicSite?'public, max-age=86400':'no-store'
+}).end(publicSite?'User-agent: *\nAllow: /\nSitemap: '+siteOrigin+'/sitemap.xml\n':'User-agent: *\nDisallow: /\n')
 if(p==='/sitemap.xml'&&publicSite){
  const build=()=>sitemap(all('SELECT id FROM services WHERE active=1 ORDER BY id'),local.published())
  return res.writeHead(200,{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'public, max-age=300'}).end(cloud?await cloud.run(build,false):build())
@@ -370,15 +375,25 @@ if(p==='/'&&(!u.search||[...u.searchParams.keys()].every(k=>/^(utm_|gclid$|fbcli
 if(p==='/'||p==='/index.html'||p==='/operations')res.setHeader('X-Robots-Tag','noindex, nofollow')
 if(/^\/(fr|it|en|ar)$/.test(p))return res.writeHead(301,{Location:p+'/'+u.search}).end()
 if(/^\/(fr|it|en|ar)\//.test(p)){
+ if(p.includes('//'))return res.writeHead(301,{Location:p.replace(/\/{2,}/g,'/').replace(/\/?$/,'/')+u.search}).end()
  const [,lang,...rest]=p.split('/')
  const route=rest.join('/').replace(/\/$/,'')
- const view=()=>render(lang,route,all('SELECT id,name,name_it,duration,price FROM services WHERE active=1 ORDER BY id'),local.settings(),local.published(),siteOrigin)
- const page=cloud?await cloud.run(view,false):view()
+ const view=()=>{
+  const services=all('SELECT id,name,name_it,duration,price FROM services WHERE active=1 ORDER BY id')
+  const reviews=local.published()
+  return {page:render(lang,route,services,local.settings(),reviews,siteOrigin),listed:indexable(route,reviews,services)}
+ }
+ const {page,listed}=cloud?await cloud.run(view,false):view()
+ if(!listed)res.setHeader('X-Robots-Tag','noindex, nofollow')
  if(page&&!p.endsWith('/'))return res.writeHead(301,{Location:p+'/'+u.search}).end()
  return res.writeHead(page?200:404,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}).end(page||'Introuvable')
 }
 if(p==='/operations')return res.writeHead(302,{Location:'/?admin=1'}).end()
-const file=path.join(root,'public',u.pathname==='/'?'index.html':u.pathname);if(!file.startsWith(path.join(root,'public')+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end('Introuvable');}res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Cache-Control':'no-cache'});fs.createReadStream(file).pipe(res);}catch(e){if(!res.headersSent){res.removeHeader('Set-Cookie');if(e.status===429)res.setHeader('Retry-After','10');json(res,{error:e.code||e.message?.includes('connect')?'Service temporairement indisponible.':e.message||'Erreur'},e.status||(e.code?503:400));}else res.end();}});
+const file=path.join(root,'public',u.pathname==='/'?'index.html':u.pathname);if(!file.startsWith(path.join(root,'public')+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile()){res.writeHead(404);return res.end('Introuvable');}
+const cacheMedia=p.startsWith('/site/assets/')&&/\.(webp|woff2|svg|png)$/.test(p)
+res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream',
+ 'Cache-Control':cacheMedia?'public, max-age=86400':'no-cache'})
+fs.createReadStream(file).pipe(res);}catch(e){if(!res.headersSent){res.removeHeader('Set-Cookie');if(e.status===429)res.setHeader('Retry-After','10');json(res,{error:e.code||e.message?.includes('connect')?'Service temporairement indisponible.':e.message||'Erreur'},e.status||(e.code?503:400));}else res.end();}});
 const pickupInterval=setInterval(()=>pickupTick(),30000);pickupInterval.unref?.();
 server.listen(Number(process.env.PORT||3000),process.env.HOST||'127.0.0.1',()=>{
  console.log('Wash Station Manager : http://localhost:'+(process.env.PORT||3000));
